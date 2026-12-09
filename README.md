@@ -1,1 +1,1 @@
-# school-grade-calculator
+# 내신계산기
