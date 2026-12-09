@@ -1,1 +1,51 @@
-nn
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121212">
+  <title>내신 계산기</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+
+    <!-- 1단계: 과목 선택 -->
+    <section id="stepSelect">
+      <header class="head">
+        <h1>무슨 과목을<br>해볼까요?</h1>
+        <p>계산할 과목을 모두 골라주세요.</p>
+      </header>
+      <div class="picker" id="picker"></div>
+      <div class="cta-bar">
+        <button type="button" class="cta" id="nextBtn" disabled>과목을 골라주세요</button>
+      </div>
+    </section>
+
+    <!-- 2단계: 점수 입력 -->
+    <section id="stepInput" hidden>
+      <button type="button" class="back" id="backBtn">‹ 과목 다시 고르기</button>
+      <header class="head">
+        <h1>점수를<br>알려주세요</h1>
+        <p>0~100점 사이로 입력해 주세요.</p>
+      </header>
+
+      <div class="card" id="scoreList"></div>
+
+      <div class="card result" id="result" hidden aria-live="polite">
+        <p class="label">내 평균</p>
+        <p class="big"><span id="avg">-</span><small>점</small></p>
+        <p class="sub" id="total"></p>
+        <ul class="list" id="resultList"></ul>
+      </div>
+
+      <div class="cta-bar">
+        <button type="button" class="cta" id="calcBtn">계산하기</button>
+      </div>
+    </section>
+
+  </main>
+  <script src="script.js"></script>
+</body>
+</html>
