@@ -22,10 +22,7 @@
   <main class="app">
 
     <!-- 로딩 -->
-    <div id="loading" class="loading">
-      <div class="spinner"></div>
-      <p>불러오는 중이에요</p>
-    </div>
+    <div id="loading" class="loading"><div class="spinner"></div></div>
 
     <!-- 연결 오류 -->
     <section id="errorPage" class="page error-page" hidden>
@@ -33,126 +30,176 @@
       <div class="error-box">
         <h1>서버에 연결하지<br>못했어요</h1>
         <p>인터넷 연결을 확인하고 다시 시도해 주세요.</p>
-        <button class="primary-btn" id="retryBtn">다시 시도</button>
+        <button class="cta" id="retryBtn">다시 시도</button>
       </div>
     </section>
 
-    <!-- 최초 가입 -->
-    <section id="welcomePage" class="welcome page" hidden>
-      <div class="brand">GRADE<span>.</span></div>
-      <div class="welcome-content">
-        <span class="eyebrow">YOUR ACADEMIC SPACE</span>
-        <h1>반가워요!<br>내신 관리를<br>시작해 볼까요?</h1>
-        <p>간단한 정보를 입력하고<br>나만의 성적 관리 공간을 만들어 보세요.</p>
+    <!-- 온보딩 -->
+    <section id="welcomePage" class="onboard" hidden>
+      <header class="ob-top">
+        <button id="obBack" class="icon-btn" aria-label="뒤로" hidden>‹</button>
+        <div class="ob-progress"><div id="obBar"></div></div>
+      </header>
 
-        <div class="form-card">
-          <label for="schoolName">학교</label>
-          <input id="schoolName" maxlength="30" placeholder="예: 한빛중학교">
+      <div class="ob-body">
 
-          <label for="grade">학년</label>
-          <select id="grade">
-            <option value="1">중학교 1학년</option>
-            <option value="2" selected>중학교 2학년</option>
-            <option value="3">중학교 3학년</option>
-          </select>
+        <!-- 0. 약관 -->
+        <div class="ob-step" data-step="0">
+          <div class="brand reveal" style="--i:0">GRADE<span>.</span></div>
+          <h1 class="ob-title reveal" style="--i:1">GRADE를 시작하기 전에<br>약관에 동의해 주세요</h1>
 
-          <label for="classNumber">반</label>
-          <input id="classNumber" type="number" min="1" max="30" placeholder="예: 3">
+          <div class="terms reveal" style="--i:2" id="terms">
+            <button type="button" class="term-all" id="agreeAll" role="checkbox" aria-checked="false">
+              <span class="check"></span>
+              <strong>약관 전체 동의</strong>
+            </button>
+            <div class="term-divider"></div>
 
-          <label for="studentName">이름</label>
-          <input id="studentName" maxlength="12" placeholder="이름을 입력해 주세요">
+            <div class="term" data-term="service" data-required="1">
+              <div class="term-head">
+                <button type="button" class="term-row" role="checkbox" aria-checked="false">
+                  <span class="check"></span>
+                  <span class="term-label"><em>필수</em>서비스 이용약관</span>
+                </button>
+                <button type="button" class="term-more" aria-expanded="false" aria-label="서비스 이용약관 자세히 보기">›</button>
+              </div>
+              <p class="term-body" hidden>GRADE는 중학생의 내신 점수 계산과 성적 관리를 돕는 서비스예요. 입력한 성적은 내 계정에만 저장되고, 언제든 직접 삭제할 수 있어요.</p>
+            </div>
 
-          <label class="check-row" for="shareRanking">
-            <input id="shareRanking" type="checkbox">
-            <span>학급 순위에 참여할래요.<br>같은 학교·학년·반 친구에게는 이름이 가려져서(김*수) 보여요.</span>
-          </label>
+            <div class="term" data-term="privacy" data-required="1">
+              <div class="term-head">
+                <button type="button" class="term-row" role="checkbox" aria-checked="false">
+                  <span class="check"></span>
+                  <span class="term-label"><em>필수</em>개인정보 수집·이용 동의</span>
+                </button>
+                <button type="button" class="term-more" aria-expanded="false" aria-label="개인정보 수집 이용 자세히 보기">›</button>
+              </div>
+              <p class="term-body" hidden>수집 항목은 학교, 학년, 반, 이름, 입력한 시험 점수예요. 성적 저장·분석과 서비스 제공 목적으로만 쓰고, 데이터를 초기화하거나 서비스 이용을 끝낼 때까지 보관해요.</p>
+            </div>
+
+            <div class="term" data-term="ranking">
+              <div class="term-head">
+                <button type="button" class="term-row" role="checkbox" aria-checked="false">
+                  <span class="check"></span>
+                  <span class="term-label"><em class="opt">선택</em>학급 순위 참여</span>
+                </button>
+                <button type="button" class="term-more" aria-expanded="false" aria-label="학급 순위 참여 자세히 보기">›</button>
+              </div>
+              <p class="term-body" hidden>같은 학교·학년·반 친구에게 이름이 가려진 채(김*수) 내 평균 점수가 보여요. 동의하지 않아도 서비스를 쓸 수 있고, 프로필에서 언제든 바꿀 수 있어요.</p>
+            </div>
+          </div>
+          <p class="field-error" id="termError" hidden>필수 약관에 모두 동의해 주세요</p>
         </div>
 
-        <button class="primary-btn" id="startBtn">내신 관리 시작하기</button>
-        <p class="privacy">입력한 정보는 내 계정에만 저장되고, 순위 참여는 언제든 끌 수 있어요.</p>
+        <!-- 1. 학교 -->
+        <div class="ob-step" data-step="1" hidden>
+          <h1 class="ob-title">다니는 학교가<br>어디예요?</h1>
+          <input id="obSchool" class="big-input" maxlength="30" placeholder="예: 한빛중학교" autocomplete="off" enterkeyhint="next">
+        </div>
+
+        <!-- 2. 학년 -->
+        <div class="ob-step" data-step="2" hidden>
+          <h1 class="ob-title">몇 학년이에요?</h1>
+          <div class="choices" id="gradeChoices">
+            <button type="button" class="choice" data-grade="1">중학교 1학년</button>
+            <button type="button" class="choice" data-grade="2">중학교 2학년</button>
+            <button type="button" class="choice" data-grade="3">중학교 3학년</button>
+          </div>
+        </div>
+
+        <!-- 3. 반 -->
+        <div class="ob-step" data-step="3" hidden>
+          <h1 class="ob-title">몇 반이에요?</h1>
+          <input id="obClass" class="big-input" type="number" min="1" max="30" inputmode="numeric" placeholder="예: 3" enterkeyhint="next">
+        </div>
+
+        <!-- 4. 이름 -->
+        <div class="ob-step" data-step="4" hidden>
+          <h1 class="ob-title">마지막으로,<br>이름을 알려 주세요</h1>
+          <input id="obName" class="big-input" maxlength="12" placeholder="이름" autocomplete="off" enterkeyhint="done">
+          <p class="ob-hint">순위에는 김*수처럼 가려져서 보여요.</p>
+        </div>
+
+        <p class="field-error" id="obError" hidden></p>
+      </div>
+
+      <div class="cta-bar">
+        <button class="cta" id="obNext">동의하고 시작하기</button>
       </div>
     </section>
+
+    <!-- 가입 완료 -->
+    <div id="successOverlay" class="success" hidden>
+      <div class="success-check">
+        <svg viewBox="0 0 50 50" aria-hidden="true"><path d="M12 26l9 9 17-19"/></svg>
+      </div>
+      <h2 id="successText">환영해요!</h2>
+      <p>이제 내신을 차근차근 관리해 봐요.</p>
+    </div>
 
     <!-- 메인 대시보드 -->
     <section id="dashboardPage" class="page" hidden>
       <header class="topbar">
         <div class="brand">GRADE<span>.</span></div>
-        <button class="profile-icon" data-page="profile">U</button>
+        <button class="profile-icon" id="topAvatar" data-page="profile">U</button>
       </header>
 
-      <div class="dashboard-content">
-        <div class="welcome-text">
-          <span class="eyebrow" id="schoolInfo">MIDDLE SCHOOL</span>
-          <h1 id="helloName">안녕하세요.</h1>
-          <p>오늘의 성적도 차근차근 관리해 봐요.</p>
-        </div>
+      <div class="hero">
+        <svg class="spark" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="currentColor" d="M24 0c1.5 12.5 11.5 22.5 24 24-12.5 1.5-22.5 11.5-24 24C22.5 35.5 12.5 25.5 0 24 12.5 22.5 22.5 12.5 24 0z"/>
+        </svg>
+        <span class="eyebrow reveal" style="--i:1" id="schoolInfo">MIDDLE SCHOOL</span>
+        <h1 class="hero-title reveal" style="--i:2" id="helloName">안녕하세요.</h1>
 
-        <div class="average-card">
-          <div class="card-top">
-            <span>전체 평균 점수</span>
-            <span class="live-dot">MY GRADE</span>
+        <form id="askForm" class="ask reveal" style="--i:3" autocomplete="off">
+          <input id="askInput" type="text" enterkeyhint="send" aria-label="과목이나 메뉴 입력">
+          <div class="ask-bar">
+            <button type="button" class="mode-pill" id="modePill">⌗ 내신 계산기</button>
+            <button type="submit" class="send" aria-label="보내기">↑</button>
           </div>
-          <div class="average-number">
-            <strong id="dashboardAvg">--</strong>
-            <span>점</span>
-          </div>
-          <div class="average-bottom">
-            <span id="dashboardCount">아직 등록된 시험이 없어요.</span>
-            <span id="dashboardGrade">-</span>
-          </div>
+        </form>
+
+        <div class="chips reveal" style="--i:4" id="chips">
+          <button type="button" class="chip" data-ask="국어">국어</button>
+          <button type="button" class="chip" data-ask="영어">영어</button>
+          <button type="button" class="chip" data-ask="수학">수학</button>
+          <button type="button" class="chip" data-ask="과학">과학</button>
+          <button type="button" class="chip" data-ask="성적 분석">성적 분석</button>
+          <button type="button" class="chip" data-ask="학급 순위">학급 순위</button>
+          <button type="button" class="chip" data-ask="시험 기록">시험 기록</button>
         </div>
+      </div>
 
-        <div class="section-heading">
-          <h2>학습 관리</h2>
-          <span>MY ACADEMIC</span>
+      <div class="section-heading reveal" style="--i:5"><h2>내 현황</h2></div>
+      <div class="glance">
+        <div class="glance-card reveal" style="--i:6">
+          <span>평균 점수</span>
+          <strong><b id="statAvg">--</b></strong>
         </div>
-
-        <div class="menu-grid">
-          <button class="menu-card" data-page="calculator">
-            <span class="menu-icon">⌗</span>
-            <strong>내신 계산기</strong>
-            <small>과목별 점수 계산</small>
-            <span class="menu-arrow">↗</span>
-          </button>
-
-          <button class="menu-card" data-page="analysis">
-            <span class="menu-icon">⌁</span>
-            <strong>성적 분석</strong>
-            <small>평균 및 변화 추이</small>
-            <span class="menu-arrow">↗</span>
-          </button>
-
-          <button class="menu-card" data-page="ranking">
-            <span class="menu-icon">♛</span>
-            <strong>학급 순위</strong>
-            <small>학급별 성적 비교</small>
-            <span class="menu-arrow">↗</span>
-          </button>
-
-          <button class="menu-card" data-page="records">
-            <span class="menu-icon">▤</span>
-            <strong>시험별 기록</strong>
-            <small>성적 기록 보관</small>
-            <span class="menu-arrow">↗</span>
-          </button>
+        <div class="glance-card reveal" style="--i:7">
+          <span>시험 횟수</span>
+          <strong><b id="statCount">0</b><small>회</small></strong>
         </div>
-
-        <div class="section-heading">
-          <h2>최근 시험 기록</h2>
-          <button class="text-btn" data-page="records">전체 보기 →</button>
+        <div class="glance-card reveal" style="--i:8">
+          <span>현재 등급</span>
+          <strong><b id="statGrade">-</b></strong>
         </div>
-        <div id="recentRecords" class="recent-list"></div>
+      </div>
 
-        <!-- 앱 설치 안내 -->
-        <div id="installBox" class="install-box" hidden>
-          <div>
-            <strong>GRADE 앱 설치</strong>
-            <p id="installText"></p>
-          </div>
-          <div class="install-actions">
-            <button class="primary-btn install-btn" id="installBtn">설치</button>
-            <button class="text-btn" id="installClose">닫기</button>
-          </div>
+      <div class="section-heading reveal" style="--i:9">
+        <h2>최근 시험 기록</h2>
+        <button class="text-btn" data-page="records">전체 보기</button>
+      </div>
+      <div id="recentRecords" class="recent-list"></div>
+
+      <div id="installBox" class="install-box" hidden>
+        <div>
+          <strong>GRADE 앱 설치</strong>
+          <p id="installText"></p>
+        </div>
+        <div class="install-actions">
+          <button class="cta install-btn" id="installBtn">설치</button>
+          <button class="text-btn" id="installClose">닫기</button>
         </div>
       </div>
     </section>
@@ -160,7 +207,7 @@
     <!-- 공통 서브페이지 -->
     <section id="subPage" class="page" hidden>
       <header class="sub-header">
-        <button id="homeBtn" class="back-btn">‹</button>
+        <button id="homeBtn" class="icon-btn" aria-label="홈으로">‹</button>
         <span id="pageTitle">내신 계산기</span>
         <span class="header-space"></span>
       </header>
@@ -169,11 +216,10 @@
       <div id="calculatorView" class="view" hidden>
         <div class="page-intro">
           <span class="eyebrow">GRADE CALCULATOR</span>
-          <h1>내신 계산기</h1>
-          <p>과목을 하나 골라 점수를 입력해 주세요.<br>다른 과목은 하고 싶을 때만 이어서 계산하면 돼요.</p>
+          <h1>어떤 과목을<br>계산해 볼까요?</h1>
+          <p>한 과목씩 계산하고, 다른 과목은 원할 때 이어서 해요.</p>
         </div>
 
-        <div class="section-heading"><h2>과목 선택</h2></div>
         <div class="picker" id="picker"></div>
 
         <div id="calcForm" class="card calc-form" hidden>
@@ -207,11 +253,11 @@
           </div>
 
           <p id="ratioHint" class="ratio-hint">수행평가 반영비율 합계 0 / 40%</p>
-          <button class="primary-btn" id="calcBtn">이 과목 계산하기</button>
+          <button class="cta" id="calcBtn">계산하기</button>
         </div>
 
         <div class="result-card" id="calcResult" hidden>
-          <span class="eyebrow">CALCULATION RESULT</span>
+          <span class="eyebrow">RESULT</span>
           <p class="result-label" id="calcSubjectName">과목 최종 점수</p>
           <div class="grade-line">
             <div class="result-number"><strong id="calcAvg">--</strong><span>점</span></div>
@@ -225,7 +271,7 @@
           <h3>계산한 과목</h3>
           <ul id="pendingList" class="result-list"></ul>
           <p id="pendingSummary" class="muted"></p>
-          <button class="primary-btn" id="saveResultBtn">시험 기록으로 저장하기</button>
+          <button class="cta" id="saveResultBtn">시험 기록으로 저장하기</button>
         </div>
       </div>
 
@@ -233,38 +279,26 @@
       <div id="analysisView" class="view" hidden>
         <div class="page-intro">
           <span class="eyebrow">GRADE ANALYSIS</span>
-          <h1>성적 분석</h1>
+          <h1>내 성적,<br>한눈에 볼까요?</h1>
           <p>지금까지의 시험 성적을 확인해 보세요.</p>
         </div>
 
         <div class="stat-grid">
-          <div class="stat-card">
-            <span>시험 횟수</span>
-            <strong id="examCount">0회</strong>
-          </div>
-          <div class="stat-card">
-            <span>전체 평균</span>
-            <strong id="analysisAvg">--</strong>
-          </div>
-          <div class="stat-card">
-            <span>최고 평균</span>
-            <strong id="bestAvg">--</strong>
-          </div>
-          <div class="stat-card">
-            <span>최근 평균</span>
-            <strong id="latestAvg">--</strong>
-          </div>
+          <div class="stat-card reveal" style="--i:0"><span>시험 횟수</span><strong id="examCount">0회</strong></div>
+          <div class="stat-card reveal" style="--i:1"><span>전체 평균</span><strong id="analysisAvg">--</strong></div>
+          <div class="stat-card reveal" style="--i:2"><span>최고 평균</span><strong id="bestAvg">--</strong></div>
+          <div class="stat-card reveal" style="--i:3"><span>최근 평균</span><strong id="latestAvg">--</strong></div>
         </div>
 
-        <div class="card chart-card">
+        <div class="card chart-card reveal" style="--i:4">
           <h3>성적 변화 추이</h3>
           <p class="muted">시험별 과목 평균</p>
           <div id="chart" class="chart">
-            <p class="empty">시험 기록이 쌓이면 그래프가 표시됩니다.</p>
+            <p class="empty">시험 기록이 쌓이면 그래프가 표시돼요.</p>
           </div>
         </div>
 
-        <div class="card analysis-subjects">
+        <div class="card analysis-subjects reveal" style="--i:5">
           <h3>과목별 평균</h3>
           <div id="subjectAnalysis"></div>
         </div>
@@ -274,13 +308,12 @@
       <div id="rankingView" class="view" hidden>
         <div class="page-intro">
           <span class="eyebrow">CLASS RANKING</span>
-          <h1>학급 순위</h1>
-          <p>같은 학급 학생들의 성적을 비교해 보세요.</p>
+          <h1>우리 반에서<br>나는 몇 등일까요?</h1>
+          <p>같은 학급 친구들의 성적을 비교해 보세요.</p>
         </div>
 
         <div class="ranking-card">
           <div class="rank-icon">♛</div>
-          <h2>우리 반 성적 랭킹</h2>
           <div class="ranking-info">
             <span>내 학교</span><strong id="rankSchool">-</strong>
             <span>내 학년</span><strong id="rankGrade">-</strong>
@@ -298,8 +331,8 @@
       <div id="recordsView" class="view" hidden>
         <div class="page-intro">
           <span class="eyebrow">EXAM HISTORY</span>
-          <h1>시험별 기록</h1>
-          <p>저장한 시험 성적을 모아서 확인할 수 있어요.</p>
+          <h1>지난 시험을<br>돌아볼까요?</h1>
+          <p>저장한 시험 성적을 모아서 볼 수 있어요.</p>
         </div>
         <div class="record-list" id="recordList"></div>
       </div>
@@ -335,12 +368,12 @@
           <label for="editName">이름</label>
           <input id="editName" maxlength="12">
 
-          <label class="check-row" for="editShare">
-            <input id="editShare" type="checkbox">
-            <span>학급 순위에 참여할래요.<br>이름은 가려져서(김*수) 보여요.</span>
+          <label class="switch-row" for="editShare">
+            <span>학급 순위 참여<small>이름은 김*수처럼 가려져요</small></span>
+            <input id="editShare" type="checkbox" class="switch">
           </label>
 
-          <button class="primary-btn" id="updateProfileBtn">프로필 저장</button>
+          <button class="cta" id="updateProfileBtn">저장하기</button>
         </div>
 
         <button class="danger-btn" id="resetBtn">내 데이터 초기화</button>
@@ -351,22 +384,29 @@
 
   <!-- 하단 내비게이션 -->
   <nav class="bottom-nav" id="bottomNav" hidden>
-    <button class="nav-item active" data-page="dashboard">
-      <span>⌂</span><small>홈</small>
-    </button>
-    <button class="nav-item" data-page="calculator">
-      <span>⌗</span><small>계산기</small>
-    </button>
-    <button class="nav-item" data-page="analysis">
-      <span>⌁</span><small>분석</small>
-    </button>
-    <button class="nav-item" data-page="records">
-      <span>▤</span><small>기록</small>
-    </button>
-    <button class="nav-item" data-page="profile">
-      <span>○</span><small>프로필</small>
-    </button>
+    <span class="nav-pill" aria-hidden="true"></span>
+    <button class="nav-item" data-page="dashboard"><span>⌂</span><small>홈</small></button>
+    <button class="nav-item" data-page="calculator"><span>⌗</span><small>계산기</small></button>
+    <button class="nav-item" data-page="analysis"><span>⌁</span><small>분석</small></button>
+    <button class="nav-item" data-page="records"><span>▤</span><small>기록</small></button>
+    <button class="nav-item" data-page="profile"><span>○</span><small>프로필</small></button>
   </nav>
+
+  <!-- 바텀시트 -->
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-backdrop" id="sheetBackdrop"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheet-grab"></div>
+      <h3 id="sheetTitle"></h3>
+      <p id="sheetDesc" class="sheet-desc"></p>
+      <input id="sheetInput" class="sheet-input" maxlength="30" hidden>
+      <p id="sheetError" class="field-error" hidden></p>
+      <div class="sheet-actions">
+        <button id="sheetCancel" class="btn-sub">취소</button>
+        <button id="sheetOk" class="cta">확인</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
