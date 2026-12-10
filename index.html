@@ -5,7 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#121212">
   <meta name="description" content="중학교 내신 관리 및 성적 분석 서비스">
-  <title>내신 관리</title>
+  <title>GRADE</title>
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="GRADE">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.css">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -133,6 +142,18 @@
           <button class="text-btn" data-page="records">전체 보기 →</button>
         </div>
         <div id="recentRecords" class="recent-list"></div>
+
+        <!-- 앱 설치 안내 -->
+        <div id="installBox" class="install-box" hidden>
+          <div>
+            <strong>GRADE 앱 설치</strong>
+            <p id="installText"></p>
+          </div>
+          <div class="install-actions">
+            <button class="primary-btn install-btn" id="installBtn">설치</button>
+            <button class="text-btn" id="installClose">닫기</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -149,26 +170,63 @@
         <div class="page-intro">
           <span class="eyebrow">GRADE CALCULATOR</span>
           <h1>내신 계산기</h1>
-          <p>계산할 과목을 선택하고 점수를 입력해 주세요.</p>
+          <p>과목을 하나 골라 점수를 입력해 주세요.<br>다른 과목은 하고 싶을 때만 이어서 계산하면 돼요.</p>
         </div>
 
         <div class="section-heading"><h2>과목 선택</h2></div>
         <div class="picker" id="picker"></div>
 
-        <div class="section-heading"><h2>점수 입력</h2></div>
-        <div class="card score-card" id="scoreList">
-          <p class="empty">먼저 과목을 선택해 주세요.</p>
+        <div id="calcForm" class="card calc-form" hidden>
+          <h3 id="calcSubjectTitle">국어</h3>
+          <p class="muted">모든 점수는 100점 만점으로 환산해서 입력해 주세요.</p>
+
+          <div class="field">
+            <label for="inMid">중간고사 <small>반영 30%</small></label>
+            <input id="inMid" class="input" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="점수">
+          </div>
+
+          <div class="field">
+            <label for="inFinal">기말고사 <small>반영 30%</small></label>
+            <input id="inFinal" class="input" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="점수">
+          </div>
+
+          <div class="field">
+            <label for="inPa1">수행평가 1 <small>반영비율 직접 입력</small></label>
+            <div class="field-pair">
+              <input id="inPa1" class="input" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="점수">
+              <input id="inPa1Ratio" class="input" type="number" min="0" max="40" step="0.1" inputmode="decimal" placeholder="비율 %">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="inPa2">수행평가 2 <small>반영비율 직접 입력</small></label>
+            <div class="field-pair">
+              <input id="inPa2" class="input" type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="점수">
+              <input id="inPa2Ratio" class="input" type="number" min="0" max="40" step="0.1" inputmode="decimal" placeholder="비율 %">
+            </div>
+          </div>
+
+          <p id="ratioHint" class="ratio-hint">수행평가 반영비율 합계 0 / 40%</p>
+          <button class="primary-btn" id="calcBtn">이 과목 계산하기</button>
         </div>
 
         <div class="result-card" id="calcResult" hidden>
           <span class="eyebrow">CALCULATION RESULT</span>
-          <p class="result-label">과목 평균</p>
-          <div class="result-number"><strong id="calcAvg">--</strong><span>점</span></div>
+          <p class="result-label" id="calcSubjectName">과목 최종 점수</p>
+          <div class="grade-line">
+            <div class="result-number"><strong id="calcAvg">--</strong><span>점</span></div>
+            <span class="grade-badge-lg" id="calcGradeBadge">-</span>
+          </div>
           <p id="calcSummary" class="muted"></p>
           <ul id="resultList" class="result-list"></ul>
+        </div>
+
+        <div class="card pending-card" id="pendingCard" hidden>
+          <h3>계산한 과목</h3>
+          <ul id="pendingList" class="result-list"></ul>
+          <p id="pendingSummary" class="muted"></p>
           <button class="primary-btn" id="saveResultBtn">시험 기록으로 저장하기</button>
         </div>
-        <button class="primary-btn" id="calcBtn">점수 계산하기</button>
       </div>
 
       <!-- 성적 분석 -->
