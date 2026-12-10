@@ -1,4 +1,4 @@
-const CACHE = 'grade-v1';
+const CACHE = 'grade-v2';
 
 const ASSETS = [
   './',
