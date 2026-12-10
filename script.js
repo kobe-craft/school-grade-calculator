@@ -8,6 +8,13 @@ const SUBJECTS = [
   '기술·가정', '음악', '미술', '체육', '도덕'
 ];
 
+// 계산기에서 쓰는 과목 (중간 30 + 기말 30 + 수행평가 40)
+const CALC_SUBJECTS = ['국어', '영어', '수학', '과학'];
+const MID_RATIO = 30;
+const FINAL_RATIO = 30;
+const PA_TOTAL = 40;
+
+// 중학교 성취평가제 등급컷
 const GRADES = [
   { min: 90, label: 'A', point: 5 },
   { min: 80, label: 'B', point: 4 },
@@ -19,8 +26,8 @@ const GRADES = [
 const $ = id => document.getElementById(id);
 
 let state = { user: null, profile: null, records: [] };
-let selected = [];
-let lastCalculated = null;
+let currentSubject = null;
+let pending = [];
 
 /* 공통 유틸 */
 
@@ -32,6 +39,10 @@ function average(arr) {
   return arr.length
     ? arr.reduce((a, b) => a + b, 0) / arr.length
     : 0;
+}
+
+function round1(v) {
+  return Math.round((v + 1e-9) * 10) / 10;
 }
 
 function escapeHTML(value) {
@@ -57,6 +68,10 @@ function toast(message) {
 
 function formatDate(value) {
   return value ? String(value).replace(/-/g, '. ') : '';
+}
+
+function numOrNull(v) {
+  return v === null || v === undefined ? null : Number(v);
 }
 
 async function withBusy(btn, task) {
@@ -94,7 +109,13 @@ function mapRecord(row) {
         name: s.subject,
         score: Number(s.score),
         grade: s.grade,
-        point: s.point
+        point: s.point,
+        midterm: numOrNull(s.midterm),
+        finalExam: numOrNull(s.final_exam),
+        pa1Score: numOrNull(s.pa1_score),
+        pa1Ratio: numOrNull(s.pa1_ratio),
+        pa2Score: numOrNull(s.pa2_score),
+        pa2Ratio: numOrNull(s.pa2_ratio)
       }))
       .sort((a, b) => SUBJECTS.indexOf(a.name) - SUBJECTS.indexOf(b.name))
   };
@@ -114,7 +135,11 @@ async function loadProfile() {
 async function loadRecords() {
   const { data, error } = await db
     .from('exam_records')
-    .select('id, title, exam_date, created_at, exam_scores(subject, score, grade, point)')
+    .select(`
+      id, title, exam_date, created_at,
+      exam_scores(subject, score, grade, point, midterm, final_exam,
+                  pa1_score, pa1_ratio, pa2_score, pa2_ratio)
+    `)
     .order('created_at', { ascending: true });
 
   if (error) throw error;
@@ -196,6 +221,7 @@ function showDashboard() {
   $('bottomNav').hidden = false;
 
   updateDashboard();
+  updateInstallBox();
   setActiveNav('dashboard');
 }
 
@@ -335,12 +361,7 @@ function openPage(page) {
     $(v + 'View').hidden = v !== page;
   });
 
-  if (page === 'calculator') {
-    renderPicker();
-    renderScores();
-    $('calcResult').hidden = true;
-  }
-
+  if (page === 'calculator') openCalculator();
   if (page === 'analysis') renderAnalysis();
   if (page === 'ranking') renderRanking();
   if (page === 'records') renderRecords();
@@ -363,164 +384,270 @@ document.addEventListener('click', e => {
 
 $('homeBtn').addEventListener('click', showDashboard);
 
-/* 내신 계산기 */
+/* 내신 계산기 (한 과목씩) */
+
+const FORM_INPUTS = ['inMid', 'inFinal', 'inPa1', 'inPa1Ratio', 'inPa2', 'inPa2Ratio'];
+
+function openCalculator() {
+  renderPicker();
+  $('calcResult').hidden = true;
+
+  if (currentSubject) {
+    showForm(currentSubject);
+  } else {
+    $('calcForm').hidden = true;
+  }
+
+  renderPending();
+}
 
 function renderPicker() {
   const box = $('picker');
   box.replaceChildren();
 
-  SUBJECTS.forEach(name => {
+  CALC_SUBJECTS.forEach(name => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'pick';
     btn.textContent = name;
-    btn.setAttribute(
-      'aria-pressed',
-      String(selected.includes(name))
-    );
+    btn.setAttribute('aria-pressed', String(currentSubject === name));
 
     btn.addEventListener('click', () => {
-      if (selected.includes(name)) {
-        selected = selected.filter(s => s !== name);
-      } else {
-        selected.push(name);
-      }
-
-      btn.setAttribute(
-        'aria-pressed',
-        String(selected.includes(name))
-      );
-
-      renderScores();
+      currentSubject = name;
+      renderPicker();
+      showForm(name);
       $('calcResult').hidden = true;
-      lastCalculated = null;
     });
 
     box.appendChild(btn);
   });
 }
 
-function renderScores() {
-  const box = $('scoreList');
-  box.replaceChildren();
+function showForm(name) {
+  $('calcForm').hidden = false;
+  $('calcSubjectTitle').textContent = name;
 
-  if (!selected.length) {
-    box.innerHTML =
-      '<p class="empty">먼저 과목을 선택해 주세요.</p>';
-    return;
-  }
+  const done = pending.find(s => s.name === name);
 
-  selected.forEach(name => {
-    const row = document.createElement('div');
-    row.className = 'row';
+  $('inMid').value = done ? done.midterm : '';
+  $('inFinal').value = done ? done.final_exam : '';
+  $('inPa1').value = done && done.pa1_score !== null ? done.pa1_score : '';
+  $('inPa1Ratio').value = done && done.pa1_ratio ? done.pa1_ratio : '';
+  $('inPa2').value = done && done.pa2_score !== null ? done.pa2_score : '';
+  $('inPa2Ratio').value = done && done.pa2_ratio ? done.pa2_ratio : '';
 
-    const label = document.createElement('span');
-    label.className = 'name';
-    label.textContent = name;
+  updateRatioHint();
+}
 
-    const input = document.createElement('input');
-    input.className = 'input';
-    input.type = 'number';
-    input.min = '0';
-    input.max = '100';
-    input.step = '0.1';
-    input.placeholder = '점수';
-    input.inputMode = 'decimal';
-    input.dataset.subject = name;
-    input.setAttribute('aria-label', name + ' 점수');
+function readNum(id) {
+  const raw = $(id).value.trim();
+  if (raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : NaN;
+}
 
-    row.append(label, input);
-    box.appendChild(row);
-  });
+function updateRatioHint() {
+  const r1 = readNum('inPa1Ratio') || 0;
+  const r2 = readNum('inPa2Ratio') || 0;
+  const sum = round1(r1 + r2);
+
+  const hint = $('ratioHint');
+  hint.textContent = `수행평가 반영비율 합계 ${sum} / ${PA_TOTAL}%`;
+  hint.classList.toggle('ok', Math.abs(sum - PA_TOTAL) < 0.001);
+
+  const rest = round1(PA_TOTAL - r1);
+  $('inPa2Ratio').placeholder = r1 > 0 && rest >= 0 ? `비율 % (${rest})` : '비율 %';
+}
+
+['inPa1Ratio', 'inPa2Ratio'].forEach(id => {
+  $(id).addEventListener('input', updateRatioHint);
+});
+
+function inRange(v) {
+  return v !== null && Number.isFinite(v) && v >= 0 && v <= 100;
 }
 
 function calculate() {
-  if (!selected.length) {
+  if (!currentSubject) {
     toast('먼저 과목을 선택해 주세요.');
     return;
   }
 
-  const inputs = [
-    ...$('scoreList').querySelectorAll('input')
-  ];
+  const mid = readNum('inMid');
+  const fin = readNum('inFinal');
+  const p1 = readNum('inPa1');
+  const p2 = readNum('inPa2');
+  const r1 = readNum('inPa1Ratio') ?? 0;
+  const r2 = readNum('inPa2Ratio') ?? 0;
 
-  const subjects = [];
-
-  for (const input of inputs) {
-    const score = Number(input.value);
-
-    if (input.value.trim() === '' ||
-        !Number.isFinite(score) ||
-        score < 0 || score > 100) {
-      toast('모든 과목에 0~100점 사이의 점수를 입력해 주세요.');
-      input.focus();
-      return;
-    }
-
-    subjects.push({
-      name: input.dataset.subject,
-      score,
-      grade: gradeOf(score).label,
-      point: gradeOf(score).point
-    });
+  if (!inRange(mid)) {
+    toast('중간고사 점수를 0~100점으로 입력해 주세요.');
+    $('inMid').focus();
+    return;
   }
 
-  const avg = average(subjects.map(s => s.score));
-  const points = subjects.reduce((sum, s) => sum + s.point, 0);
+  if (!inRange(fin)) {
+    toast('기말고사 점수를 0~100점으로 입력해 주세요.');
+    $('inFinal').focus();
+    return;
+  }
 
-  lastCalculated = {
-    subjects,
-    avg,
-    points
+  if (!Number.isFinite(r1) || !Number.isFinite(r2) || r1 < 0 || r2 < 0 ||
+      Math.abs(r1 + r2 - PA_TOTAL) > 0.001) {
+    toast(`수행평가 반영비율의 합이 ${PA_TOTAL}%가 되어야 해요.`);
+    $('inPa1Ratio').focus();
+    return;
+  }
+
+  if (r1 > 0 && !inRange(p1)) {
+    toast('수행평가 1 점수를 0~100점으로 입력해 주세요.');
+    $('inPa1').focus();
+    return;
+  }
+
+  if (r2 > 0 && !inRange(p2)) {
+    toast('수행평가 2 점수를 0~100점으로 입력해 주세요.');
+    $('inPa2').focus();
+    return;
+  }
+
+  const pa1Part = r1 > 0 ? p1 * r1 / 100 : 0;
+  const pa2Part = r2 > 0 ? p2 * r2 / 100 : 0;
+
+  const score = round1(
+    mid * MID_RATIO / 100 +
+    fin * FINAL_RATIO / 100 +
+    pa1Part + pa2Part
+  );
+
+  const g = gradeOf(score);
+
+  const entry = {
+    name: currentSubject,
+    midterm: mid,
+    final_exam: fin,
+    pa1_score: r1 > 0 ? p1 : null,
+    pa1_ratio: r1,
+    pa2_score: r2 > 0 ? p2 : null,
+    pa2_ratio: r2,
+    score,
+    grade: g.label,
+    point: g.point
   };
 
-  $('calcResult').hidden = false;
-  $('calcAvg').textContent = avg.toFixed(1);
-  $('calcSummary').textContent =
-    `환산점수 ${points} / ${subjects.length * 5}점`;
+  pending = pending.filter(s => s.name !== entry.name);
+  pending.push(entry);
+  pending.sort((a, b) => SUBJECTS.indexOf(a.name) - SUBJECTS.indexOf(b.name));
 
-  $('resultList').innerHTML = subjects.map(s => `
+  showResult(entry, { pa1Part, pa2Part, r1, r2 });
+  renderPending();
+}
+
+function showResult(entry, parts) {
+  $('calcResult').hidden = false;
+  $('calcSubjectName').textContent = `${entry.name} 최종 점수`;
+  $('calcAvg').textContent = entry.score.toFixed(1);
+  $('calcGradeBadge').textContent = entry.grade;
+
+  const idx = GRADES.findIndex(g => g.label === entry.grade);
+  if (idx <= 0) {
+    $('calcSummary').textContent = '최고 등급이에요. 정말 잘했어요!';
+  } else {
+    const next = GRADES[idx - 1];
+    const gap = round1(next.min - entry.score);
+    $('calcSummary').textContent =
+      `${next.label} 등급까지 ${gap.toFixed(1)}점 남았어요.`;
+  }
+
+  const rows = [
+    ['중간고사', `${entry.midterm}점 × ${MID_RATIO}%`, entry.midterm * MID_RATIO / 100],
+    ['기말고사', `${entry.final_exam}점 × ${FINAL_RATIO}%`, entry.final_exam * FINAL_RATIO / 100]
+  ];
+
+  if (parts.r1 > 0) {
+    rows.push(['수행평가 1', `${entry.pa1_score}점 × ${parts.r1}%`, parts.pa1Part]);
+  }
+
+  if (parts.r2 > 0) {
+    rows.push(['수행평가 2', `${entry.pa2_score}점 × ${parts.r2}%`, parts.pa2Part]);
+  }
+
+  $('resultList').innerHTML = rows.map(([label, formula, value]) => `
     <li>
-      <span>${escapeHTML(s.name)}</span>
-      <span>
-        ${s.score}점
-        <span class="badge">${s.grade}</span>
-      </span>
+      <span>${label}<br><span class="result-detail">${formula}</span></span>
+      <span>${value.toFixed(1)}점</span>
     </li>
   `).join('');
 
-  $('calcResult').scrollIntoView({
-    behavior: 'smooth',
-    block: 'start'
-  });
+  $('calcResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 $('calcBtn').addEventListener('click', calculate);
 
+/* 계산한 과목 목록 */
+
+function renderPending() {
+  const card = $('pendingCard');
+
+  if (!pending.length) {
+    card.hidden = true;
+    return;
+  }
+
+  card.hidden = false;
+
+  $('pendingList').innerHTML = pending.map(s => `
+    <li>
+      <span>${escapeHTML(s.name)}</span>
+      <span>
+        ${s.score.toFixed(1)}점
+        <span class="badge">${s.grade}</span>
+        <button class="remove-btn" data-remove="${escapeHTML(s.name)}" aria-label="${escapeHTML(s.name)} 빼기">×</button>
+      </span>
+    </li>
+  `).join('');
+
+  $('pendingSummary').textContent =
+    `${pending.length}과목 · 평균 ${average(pending.map(s => s.score)).toFixed(1)}점`;
+}
+
+$('pendingList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-remove]');
+  if (!btn) return;
+
+  pending = pending.filter(s => s.name !== btn.dataset.remove);
+  renderPending();
+});
+
 /* 시험 성적 저장 (DB) */
 
 $('saveResultBtn').addEventListener('click', () => {
-  if (!lastCalculated) {
-    toast('먼저 점수를 계산해 주세요.');
+  if (!pending.length) {
+    toast('먼저 과목을 계산해 주세요.');
     return;
   }
 
   const title = prompt(
-    '시험 이름을 입력해 주세요.',
-    '1학기 중간고사'
+    '기록 이름을 입력해 주세요.',
+    `${state.profile.grade}학년 1학기`
   );
 
   if (title === null) return;
 
   if (!title.trim() || title.trim().length > 30) {
-    toast('시험 이름은 1~30자로 입력해 주세요.');
+    toast('기록 이름은 1~30자로 입력해 주세요.');
     return;
   }
 
   withBusy($('saveResultBtn'), async () => {
-    const payload = lastCalculated.subjects.map(s => ({
+    const payload = pending.map(s => ({
       name: s.name,
-      score: s.score
+      midterm: s.midterm,
+      final_exam: s.final_exam,
+      pa1_score: s.pa1_score,
+      pa1_ratio: s.pa1_ratio,
+      pa2_score: s.pa2_score,
+      pa2_ratio: s.pa2_ratio
     }));
 
     const { error } = await db.rpc('save_exam', {
@@ -532,6 +659,14 @@ $('saveResultBtn').addEventListener('click', () => {
 
     await loadRecords();
     updateDashboard();
+
+    pending = [];
+    currentSubject = null;
+    $('calcForm').hidden = true;
+    $('calcResult').hidden = true;
+    renderPicker();
+    renderPending();
+
     toast('시험 성적이 저장되었습니다!');
   });
 });
@@ -677,6 +812,17 @@ async function renderRanking() {
 
 /* 시험별 기록 */
 
+function detailText(s) {
+  if (s.midterm === null) return '';
+
+  const parts = [`중간 ${s.midterm}`, `기말 ${s.finalExam}`];
+
+  if (s.pa1Ratio > 0) parts.push(`수행1 ${s.pa1Score}(${s.pa1Ratio}%)`);
+  if (s.pa2Ratio > 0) parts.push(`수행2 ${s.pa2Score}(${s.pa2Ratio}%)`);
+
+  return parts.join(' · ');
+}
+
 function renderRecords() {
   const box = $('recordList');
 
@@ -697,12 +843,16 @@ function renderRecords() {
         ${escapeHTML(record.date)} · ${record.subjects.length}개 과목
       </div>
 
-      ${record.subjects.map(s => `
-        <div class="record-subject">
-          <span>${escapeHTML(s.name)}</span>
-          <span>${s.score}점 · ${s.grade}</span>
-        </div>
-      `).join('')}
+      ${record.subjects.map(s => {
+        const detail = detailText(s);
+        return `
+          <div class="record-subject">
+            <span>${escapeHTML(s.name)}</span>
+            <span>${s.score}점 · ${s.grade}</span>
+            ${detail ? `<span class="record-detail">${escapeHTML(detail)}</span>` : ''}
+          </div>
+        `;
+      }).join('')}
 
       <div style="text-align:right;margin-top:13px">
         <button class="delete-btn" data-delete="${escapeHTML(record.id)}">
@@ -799,8 +949,8 @@ $('resetBtn').addEventListener('click', () => {
 
     state.profile = null;
     state.records = [];
-    selected = [];
-    lastCalculated = null;
+    pending = [];
+    currentSubject = null;
 
     ['schoolName', 'classNumber', 'studentName'].forEach(id => {
       $(id).value = '';
@@ -811,6 +961,80 @@ $('resetBtn').addEventListener('click', () => {
     toast('데이터가 초기화되었습니다.');
   });
 });
+
+/* 앱 설치 (PWA) */
+
+let installPrompt = null;
+
+const INSTALL_KEY = 'grade-install-dismissed';
+
+function isStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+    navigator.standalone === true;
+}
+
+function isIOS() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
+function isDismissed() {
+  try {
+    return localStorage.getItem(INSTALL_KEY) === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
+function updateInstallBox() {
+  const box = $('installBox');
+  const iosGuide = isIOS() && !isStandalone();
+
+  const show = !isStandalone() && !isDismissed() &&
+    (installPrompt || iosGuide);
+
+  box.hidden = !show;
+
+  $('installBtn').hidden = !installPrompt;
+
+  $('installText').textContent = installPrompt
+    ? '홈 화면에 추가하면 앱처럼 바로 열 수 있어요.'
+    : 'Safari 공유 버튼 → "홈 화면에 추가"를 눌러 주세요.';
+}
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPrompt = e;
+  updateInstallBox();
+});
+
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  updateInstallBox();
+  toast('GRADE 앱이 설치되었어요!');
+});
+
+$('installBtn').addEventListener('click', async () => {
+  if (!installPrompt) return;
+
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+
+  installPrompt = null;
+  updateInstallBox();
+});
+
+$('installClose').addEventListener('click', () => {
+  try {
+    localStorage.setItem(INSTALL_KEY, '1');
+  } catch (e) {}
+  updateInstallBox();
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(console.error);
+  });
+}
 
 /* 실행 */
 
