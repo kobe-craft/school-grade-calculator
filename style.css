@@ -1,4 +1,3 @@
-
 :root {
   --bg: #121212;
   --lime: #d4ff00;
@@ -30,6 +29,7 @@ body {
 
 button, input, select { font: inherit; }
 button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
 button:focus-visible, input:focus-visible, select:focus-visible {
   outline: 2px solid var(--lime);
   outline-offset: 3px;
@@ -55,6 +55,44 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   letter-spacing: -1.5px;
 }
 .brand span { color: var(--lime); }
+
+/* 로딩 / 오류 */
+
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--bg);
+  color: var(--grey);
+  font-size: 13px;
+}
+
+.spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--line);
+  border-top-color: var(--lime);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.error-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-top: max(30px, env(safe-area-inset-top));
+}
+
+.error-box { margin: auto 0; padding: 45px 0; }
+.error-box h1 { font-size: 30px; line-height: 1.3; letter-spacing: -1.5px; }
+.error-box p { color: var(--grey); font-size: 14px; line-height: 1.7; }
 
 /* 환영 화면 */
 
@@ -121,6 +159,27 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 
 .form-card input::placeholder { color: #777; }
+
+.form-card label.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 4px 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  color: var(--grey);
+  cursor: pointer;
+}
+
+.form-card .check-row input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  accent-color: var(--lime);
+}
 
 .primary-btn {
   width: 100%;
@@ -534,6 +593,28 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .ranking-info span { color: var(--grey); font-size: 13px; }
 .ranking-info strong { text-align: right; }
 
+.rank-list { margin-top: 18px; text-align: left; }
+
+.rank-row {
+  display: grid;
+  grid-template-columns: 34px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.rank-row.me {
+  border: 1px solid var(--lime);
+  border-radius: 12px;
+  background: rgba(212,255,0,.06);
+}
+
+.rank-no { color: var(--lime); font-weight: 800; }
+.rank-sub { color: var(--grey); font-size: 11px; }
+.rank-row strong { font-size: 15px; }
+
 .notice {
   margin-top: 18px;
   padding: 14px;
@@ -565,7 +646,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .record-head h3 { margin: 0; font-size: 16px; }
 .record-head strong { color: var(--lime); font-size: 20px; }
 
-.record-meta { color: var(--grey); font-size: 11px; margin-top: 8px; }
+.record-meta { color: var(--grey); font-size: 11px; margin: 8px 0 4px; }
 
 .delete-btn {
   border: 0;
@@ -601,6 +682,8 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .profile-card h2 { margin: 15px 0 5px; }
 .profile-card p { margin: 0; color: var(--grey); font-size: 13px; }
+
+.profile-card + .form-card { margin-top: 14px; }
 
 .danger-btn {
   width: 100%;
@@ -653,10 +736,11 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 
 .toast {
   position: fixed;
-  z-index: 30;
+  z-index: 60;
   left: 50%;
   bottom: 100px;
   transform: translate(-50%, 15px);
+  max-width: calc(100% - 40px);
   padding: 13px 19px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -666,7 +750,6 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   opacity: 0;
   pointer-events: none;
   transition: .25s var(--ease);
-  white-space: nowrap;
 }
 
 .toast.show {
