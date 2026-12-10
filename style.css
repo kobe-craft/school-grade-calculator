@@ -770,3 +770,120 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* ===== 계산기 v2 / 설치 안내 ===== */
+
+.calc-form { margin-top: 16px; }
+.calc-form h3 { margin: 0 0 4px; font-size: 18px; }
+.calc-form .muted { margin: 0 0 20px; }
+
+.field { margin-bottom: 18px; }
+
+.field > label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 9px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.field > label small {
+  color: var(--lime);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: 1fr 110px;
+  gap: 10px;
+}
+
+.ratio-hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--grey);
+}
+.ratio-hint.ok { color: var(--lime); }
+
+.calc-form .primary-btn { margin-top: 8px; }
+
+.grade-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.grade-badge-lg {
+  min-width: 58px;
+  padding: 8px 16px;
+  text-align: center;
+  border: 1px solid var(--lime);
+  border-radius: 12px;
+  background: rgba(212,255,0,.07);
+  color: var(--lime);
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.result-detail { color: var(--grey); font-size: 12px; }
+
+.pending-card { margin-top: 14px; }
+.pending-card h3 { margin: 0; font-size: 16px; }
+.pending-card .result-list { margin-top: 14px; }
+
+.remove-btn {
+  margin-left: 8px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #777;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.record-subject { flex-wrap: wrap; }
+
+.record-detail {
+  flex-basis: 100%;
+  margin-top: 6px;
+  color: var(--grey);
+  font-size: 11px;
+}
+
+.install-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid #414b20;
+  border-radius: 17px;
+  background: rgba(212,255,0,.05);
+}
+
+.install-box strong { font-size: 15px; }
+
+.install-box p {
+  margin: 6px 0 0;
+  color: var(--grey);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.install-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.install-btn {
+  width: auto;
+  min-height: 42px;
+  margin-top: 0;
+  padding: 0 20px;
+}
