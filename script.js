@@ -8,13 +8,11 @@ const SUBJECTS = [
   '기술·가정', '음악', '미술', '체육', '도덕'
 ];
 
-// 계산기에서 쓰는 과목 (중간 30 + 기말 30 + 수행평가 40)
 const CALC_SUBJECTS = ['국어', '영어', '수학', '과학'];
 const MID_RATIO = 30;
 const FINAL_RATIO = 30;
 const PA_TOTAL = 40;
 
-// 중학교 성취평가제 등급컷
 const GRADES = [
   { min: 90, label: 'A', point: 5 },
   { min: 80, label: 'B', point: 4 },
@@ -24,34 +22,25 @@ const GRADES = [
 ];
 
 const $ = id => document.getElementById(id);
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let state = { user: null, profile: null, records: [] };
 let currentSubject = null;
 let pending = [];
 
-/* 공통 유틸 */
+/* ===== 유틸 ===== */
 
-function gradeOf(score) {
-  return GRADES.find(g => score >= g.min);
-}
+function gradeOf(score) { return GRADES.find(g => score >= g.min); }
 
 function average(arr) {
-  return arr.length
-    ? arr.reduce((a, b) => a + b, 0) / arr.length
-    : 0;
+  return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 }
 
-function round1(v) {
-  return Math.round((v + 1e-9) * 10) / 10;
-}
+function round1(v) { return Math.round((v + 1e-9) * 10) / 10; }
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, c => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[c]);
 }
 
@@ -59,19 +48,63 @@ function toast(message) {
   const el = $('toast');
   el.textContent = message;
   el.classList.add('show');
-
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => {
-    el.classList.remove('show');
-  }, 2300);
+  toast.timer = setTimeout(() => el.classList.remove('show'), 2300);
 }
 
-function formatDate(value) {
-  return value ? String(value).replace(/-/g, '. ') : '';
+function formatDate(value) { return value ? String(value).replace(/-/g, '. ') : ''; }
+
+function numOrNull(v) { return v === null || v === undefined ? null : Number(v); }
+
+function shake(el) {
+  el.classList.remove('shake');
+  void el.offsetWidth;
+  el.classList.add('shake');
 }
 
-function numOrNull(v) {
-  return v === null || v === undefined ? null : Number(v);
+function buzz() {
+  if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+}
+
+function countUp(el, to, decimals = 1, duration = 900) {
+  cancelAnimationFrame(el._raf);
+  if (reduceMotion) { el.textContent = to.toFixed(decimals); return; }
+
+  const start = performance.now();
+  const tick = now => {
+    const t = Math.min((now - start) / duration, 1);
+    const eased = 1 - Math.pow(1 - t, 4);
+    el.textContent = (to * eased).toFixed(decimals);
+    if (t < 1) el._raf = requestAnimationFrame(tick);
+  };
+  el._raf = requestAnimationFrame(tick);
+}
+
+function confetti(anchor) {
+  if (reduceMotion) return;
+
+  const rect = anchor.getBoundingClientRect();
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  box.style.left = rect.left + rect.width / 2 + 'px';
+  box.style.top = rect.top + rect.height / 2 + 'px';
+
+  const colors = ['#D4FF00', '#ffffff', '#B0B0B0', '#9bbd00'];
+
+  for (let i = 0; i < 30; i++) {
+    const s = document.createElement('span');
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 70 + Math.random() * 110;
+    s.style.background = colors[i % colors.length];
+    s.style.setProperty('--x', Math.cos(angle) * dist + 'px');
+    s.style.setProperty('--y', Math.sin(angle) * dist - 30 + 'px');
+    s.style.setProperty('--r', Math.random() * 720 - 360 + 'deg');
+    s.style.animationDelay = Math.random() * 80 + 'ms';
+    box.appendChild(s);
+  }
+
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 1500);
 }
 
 async function withBusy(btn, task) {
@@ -87,7 +120,81 @@ async function withBusy(btn, task) {
   }
 }
 
-/* 서버 데이터 */
+/* ===== 바텀시트 ===== */
+
+let sheetResolve = null;
+
+function askSheet({ title, desc = '', input = null, placeholder = '', confirmText = '확인', cancelText = '취소', danger = false }) {
+  return new Promise(resolve => {
+    sheetResolve = resolve;
+
+    $('sheetTitle').textContent = title;
+    $('sheetDesc').textContent = desc;
+    $('sheetDesc').hidden = !desc;
+
+    const inp = $('sheetInput');
+    inp.hidden = input === null;
+    inp.value = input ?? '';
+    inp.placeholder = placeholder;
+
+    $('sheetError').hidden = true;
+    $('sheetOk').textContent = confirmText;
+    $('sheetCancel').textContent = cancelText;
+    $('sheetOk').classList.toggle('danger', danger);
+
+    const el = $('sheet');
+    el.hidden = false;
+    void el.offsetWidth;
+    el.classList.add('open');
+
+    if (input !== null) setTimeout(() => { inp.focus(); inp.select(); }, 300);
+  });
+}
+
+function closeSheet(result) {
+  const el = $('sheet');
+  el.classList.remove('open');
+  setTimeout(() => { el.hidden = true; }, 350);
+
+  if (sheetResolve) {
+    sheetResolve(result);
+    sheetResolve = null;
+  }
+}
+
+$('sheetCancel').addEventListener('click', () => closeSheet(null));
+$('sheetBackdrop').addEventListener('click', () => closeSheet(null));
+
+function confirmSheet() {
+  const inp = $('sheetInput');
+
+  if (!inp.hidden) {
+    const v = inp.value.trim();
+    if (!v) {
+      $('sheetError').textContent = '이름을 입력해 주세요';
+      $('sheetError').hidden = false;
+      shake(inp);
+      buzz();
+      return;
+    }
+    closeSheet(v);
+    return;
+  }
+
+  closeSheet(true);
+}
+
+$('sheetOk').addEventListener('click', confirmSheet);
+
+$('sheetInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); confirmSheet(); }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(null);
+});
+
+/* ===== 서버 데이터 ===== */
 
 function mapProfile(row) {
   return {
@@ -146,17 +253,21 @@ async function loadRecords() {
   state.records = (data || []).map(mapRecord);
 }
 
-async function saveProfile({ schoolName, grade, classNumber, name, shareRanking }) {
+async function saveProfile({ schoolName, grade, classNumber, name, shareRanking, termsAgreedAt }) {
+  const row = {
+    id: state.user.id,
+    school_name: schoolName,
+    grade: Number(grade),
+    class_number: classNumber,
+    name,
+    share_ranking: shareRanking
+  };
+
+  if (termsAgreedAt) row.terms_agreed_at = termsAgreedAt;
+
   const { data, error } = await db
     .from('profiles')
-    .upsert({
-      id: state.user.id,
-      school_name: schoolName,
-      grade: Number(grade),
-      class_number: classNumber,
-      name,
-      share_ranking: shareRanking
-    }, { onConflict: 'id' })
+    .upsert(row, { onConflict: 'id' })
     .select()
     .single();
 
@@ -164,11 +275,9 @@ async function saveProfile({ schoolName, grade, classNumber, name, shareRanking 
   state.profile = mapProfile(data);
 }
 
-/* 시작 */
+/* ===== 시작 ===== */
 
-function showLoading(on) {
-  $('loading').hidden = !on;
-}
+function showLoading(on) { $('loading').hidden = !on; }
 
 async function boot() {
   showLoading(true);
@@ -189,11 +298,8 @@ async function boot() {
 
     showLoading(false);
 
-    if (state.profile) {
-      showDashboard();
-    } else {
-      showWelcome();
-    }
+    if (state.profile) showDashboard();
+    else showWelcome();
   } catch (e) {
     console.error(e);
     showLoading(false);
@@ -208,10 +314,12 @@ async function boot() {
 $('retryBtn').addEventListener('click', boot);
 
 function showWelcome() {
+  stopTypewriter();
   $('welcomePage').hidden = false;
   $('dashboardPage').hidden = true;
   $('subPage').hidden = true;
   $('bottomNav').hidden = true;
+  resetOnboarding();
 }
 
 function showDashboard() {
@@ -223,57 +331,212 @@ function showDashboard() {
   updateDashboard();
   updateInstallBox();
   setActiveNav('dashboard');
+  startTypewriter();
+  window.scrollTo(0, 0);
 }
 
-function readProfileForm(ids) {
-  return {
-    schoolName: $(ids.school).value.trim(),
-    grade: $(ids.grade).value,
-    classNumber: Number($(ids.cls).value),
-    name: $(ids.name).value.trim(),
-    shareRanking: $(ids.share).checked
-  };
+/* ===== 온보딩 ===== */
+
+const OB_LAST = 4;
+const ob = { step: 0, grade: '2', terms: { service: false, privacy: false, ranking: false } };
+
+function setTerm(key, on) {
+  ob.terms[key] = on;
+  const t = document.querySelector(`.term[data-term="${key}"]`);
+  t.classList.toggle('on', on);
+  t.querySelector('.term-row').setAttribute('aria-checked', String(on));
 }
 
-function isValidProfile(p) {
-  return p.schoolName && p.name &&
-    Number.isInteger(p.classNumber) &&
-    p.classNumber >= 1 && p.classNumber <= 30;
+function afterTermChange() {
+  const all = Object.values(ob.terms).every(Boolean);
+  $('agreeAll').classList.toggle('on', all);
+  $('agreeAll').setAttribute('aria-checked', String(all));
+
+  if (ob.terms.service && ob.terms.privacy) {
+    $('terms').classList.remove('error');
+    $('termError').hidden = true;
+  }
 }
 
-$('startBtn').addEventListener('click', () => {
-  const p = readProfileForm({
-    school: 'schoolName',
-    grade: 'grade',
-    cls: 'classNumber',
-    name: 'studentName',
-    share: 'shareRanking'
-  });
+function showTermError() {
+  $('terms').classList.add('error');
+  $('termError').hidden = false;
+  shake($('terms'));
+  buzz();
+}
 
-  if (!isValidProfile(p)) {
-    toast('학교, 이름, 올바른 반을 입력해 주세요.');
+$('terms').addEventListener('click', e => {
+  if (e.target.closest('#agreeAll')) {
+    const next = !Object.values(ob.terms).every(Boolean);
+    Object.keys(ob.terms).forEach(k => setTerm(k, next));
+    afterTermChange();
     return;
   }
 
-  withBusy($('startBtn'), async () => {
-    await saveProfile(p);
-    showDashboard();
-    toast('내신 관리 공간이 만들어졌어요!');
+  const more = e.target.closest('.term-more');
+  if (more) {
+    const term = more.closest('.term');
+    const body = term.querySelector('.term-body');
+    const open = body.hidden;
+    body.hidden = !open;
+    more.setAttribute('aria-expanded', String(open));
+    term.classList.toggle('open', open);
+    return;
+  }
+
+  const row = e.target.closest('.term-row');
+  if (row) {
+    const key = row.closest('.term').dataset.term;
+    setTerm(key, !ob.terms[key]);
+    afterTermChange();
+  }
+});
+
+function renderGradeChoices() {
+  document.querySelectorAll('#gradeChoices .choice').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.grade === ob.grade);
+  });
+}
+
+$('gradeChoices').addEventListener('click', e => {
+  const btn = e.target.closest('.choice');
+  if (!btn) return;
+  ob.grade = btn.dataset.grade;
+  renderGradeChoices();
+});
+
+function clearObError() {
+  $('obError').hidden = true;
+  document.querySelectorAll('.big-input').forEach(i => i.classList.remove('error'));
+}
+
+function obFail(inputEl, msg) {
+  const e = $('obError');
+  e.textContent = msg;
+  e.hidden = false;
+  if (inputEl) {
+    inputEl.classList.add('error');
+    shake(inputEl);
+  }
+  buzz();
+}
+
+['obSchool', 'obClass', 'obName'].forEach(id => {
+  $(id).addEventListener('input', clearObError);
+  $(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); obNextStep(); }
   });
 });
 
-/* 대시보드 */
+function showStep(n, dir = 1, instant = false) {
+  document.querySelectorAll('.ob-step').forEach(el => {
+    const on = Number(el.dataset.step) === n;
+    el.hidden = !on;
+    el.classList.remove('slide-r', 'slide-l');
+    if (on && !instant) el.classList.add(dir >= 0 ? 'slide-r' : 'slide-l');
+  });
 
-function getRecordAverage(record) {
-  return average(record.subjects.map(s => s.score));
+  ob.step = n;
+  $('obBack').hidden = n === 0;
+  $('obBar').style.width = ((n + 1) / (OB_LAST + 1)) * 100 + '%';
+  $('obNext').textContent =
+    n === 0 ? '동의하고 시작하기' : n === OB_LAST ? '완료' : '다음';
+
+  clearObError();
+
+  const input = document.querySelector(`.ob-step[data-step="${n}"] input`);
+  if (input && !instant) setTimeout(() => input.focus(), 380);
 }
 
-function getAllAverages() {
-  return state.records.map(getRecordAverage);
+function resetOnboarding() {
+  Object.keys(ob.terms).forEach(k => setTerm(k, false));
+  afterTermChange();
+  $('terms').classList.remove('error');
+  $('termError').hidden = true;
+
+  ob.grade = '2';
+  renderGradeChoices();
+
+  ['obSchool', 'obClass', 'obName'].forEach(id => { $(id).value = ''; });
+
+  showStep(0, 1, true);
 }
 
-function getOverallAverage() {
-  return average(getAllAverages());
+function obNextStep() {
+  const n = ob.step;
+
+  if (n === 0) {
+    if (!(ob.terms.service && ob.terms.privacy)) { showTermError(); return; }
+    showStep(1);
+    return;
+  }
+
+  if (n === 1) {
+    if (!$('obSchool').value.trim()) { obFail($('obSchool'), '학교 이름을 입력해 주세요'); return; }
+    showStep(2);
+    return;
+  }
+
+  if (n === 2) { showStep(3); return; }
+
+  if (n === 3) {
+    const v = Number($('obClass').value);
+    if (!Number.isInteger(v) || v < 1 || v > 30) {
+      obFail($('obClass'), '1부터 30 사이의 숫자를 입력해 주세요');
+      return;
+    }
+    showStep(4);
+    return;
+  }
+
+  if (n === 4) {
+    if (!$('obName').value.trim()) { obFail($('obName'), '이름을 입력해 주세요'); return; }
+    finishOnboarding();
+  }
+}
+
+function playSuccess(name) {
+  return new Promise(resolve => {
+    $('successText').textContent = `${name}님, 환영해요!`;
+    const el = $('successOverlay');
+    el.hidden = false;
+    setTimeout(() => { el.hidden = true; resolve(); }, 1800);
+  });
+}
+
+function finishOnboarding() {
+  withBusy($('obNext'), async () => {
+    const p = {
+      schoolName: $('obSchool').value.trim(),
+      grade: ob.grade,
+      classNumber: Number($('obClass').value),
+      name: $('obName').value.trim(),
+      shareRanking: ob.terms.ranking,
+      termsAgreedAt: new Date().toISOString()
+    };
+
+    await saveProfile(p);
+    await playSuccess(p.name);
+    showDashboard();
+  });
+}
+
+$('obNext').addEventListener('click', obNextStep);
+$('obBack').addEventListener('click', () => { if (ob.step > 0) showStep(ob.step - 1, -1); });
+
+/* ===== 대시보드 (Claude 시작 화면 스타일) ===== */
+
+function getRecordAverage(record) { return average(record.subjects.map(s => s.score)); }
+function getAllAverages() { return state.records.map(getRecordAverage); }
+function getOverallAverage() { return average(getAllAverages()); }
+
+function greetingText(name) {
+  const h = new Date().getHours();
+  const g = h < 5 ? '늦게까지 수고했어요'
+    : h < 12 ? '좋은 아침이에요'
+    : h < 18 ? '안녕하세요'
+    : '오늘도 수고했어요';
+  return `${g}, ${name}님`;
 }
 
 function updateDashboard() {
@@ -281,22 +544,21 @@ function updateDashboard() {
 
   const p = state.profile;
   const records = state.records;
-  const avg = getOverallAverage();
 
-  $('helloName').textContent = `안녕하세요, ${p.name}님.`;
-  $('schoolInfo').textContent =
-    `${p.schoolName} · ${p.grade}학년 ${p.classNumber}반`;
+  $('helloName').textContent = greetingText(p.name);
+  $('schoolInfo').textContent = `${p.schoolName} · ${p.grade}학년 ${p.classNumber}반`;
+  $('topAvatar').textContent = p.name.charAt(0);
 
-  $('dashboardAvg').textContent =
-    records.length ? avg.toFixed(1) : '--';
+  if (records.length) {
+    const avg = getOverallAverage();
+    countUp($('statAvg'), avg, 1);
+    $('statGrade').textContent = gradeOf(avg).label;
+  } else {
+    $('statAvg').textContent = '--';
+    $('statGrade').textContent = '-';
+  }
 
-  $('dashboardCount').textContent =
-    records.length
-      ? `총 ${records.length}회의 시험 기록`
-      : '아직 등록된 시험이 없어요.';
-
-  $('dashboardGrade').textContent =
-    records.length ? gradeOf(avg).label + ' 등급' : '-';
+  countUp($('statCount'), records.length, 0, 700);
 
   renderRecent();
 }
@@ -307,12 +569,12 @@ function renderRecent() {
 
   if (!recent.length) {
     box.innerHTML =
-      '<p class="empty">아직 시험 기록이 없습니다.<br>내신 계산기에서 첫 기록을 만들어 보세요.</p>';
+      '<p class="empty">아직 시험 기록이 없어요.<br>위에서 과목을 골라 첫 기록을 만들어 볼까요?</p>';
     return;
   }
 
-  box.innerHTML = recent.map(record => `
-    <div class="record-item">
+  box.innerHTML = recent.map((record, i) => `
+    <div class="record-item" style="--i:${i + 10}">
       <div class="record-head">
         <h3>${escapeHTML(record.title)}</h3>
         <strong>${getRecordAverage(record).toFixed(1)}점</strong>
@@ -324,15 +586,125 @@ function renderRecent() {
   `).join('');
 }
 
-/* 페이지 이동 */
+/* 질문 박스 */
 
-const VIEWS = [
-  'calculator',
-  'analysis',
-  'ranking',
-  'records',
-  'profile'
+const ASK_PHRASES = [
+  '수학 점수를 계산해 볼까요?',
+  '내 성적 변화가 궁금해요',
+  '우리 반 순위를 볼까요?',
+  '지난 시험 기록을 확인해 볼까요?'
 ];
+
+let typeTimer = null;
+
+function stopTypewriter() { clearTimeout(typeTimer); }
+
+function startTypewriter() {
+  stopTypewriter();
+
+  const input = $('askInput');
+  let p = 0, c = 0, del = false;
+
+  const tick = () => {
+    if (document.activeElement === input || input.value) {
+      input.placeholder = '과목이나 메뉴를 입력해 보세요';
+      typeTimer = setTimeout(tick, 700);
+      return;
+    }
+
+    const full = ASK_PHRASES[p];
+
+    if (!del) {
+      c++;
+      input.placeholder = full.slice(0, c);
+      if (c === full.length) { del = true; typeTimer = setTimeout(tick, 1700); return; }
+      typeTimer = setTimeout(tick, 70);
+    } else {
+      c--;
+      input.placeholder = full.slice(0, c);
+      if (c === 0) {
+        del = false;
+        p = (p + 1) % ASK_PHRASES.length;
+        typeTimer = setTimeout(tick, 350);
+        return;
+      }
+      typeTimer = setTimeout(tick, 30);
+    }
+  };
+
+  if (reduceMotion) { input.placeholder = ASK_PHRASES[0]; return; }
+  tick();
+}
+
+function pulseChips() {
+  const chips = $('chips');
+  chips.classList.remove('pulse');
+  void chips.offsetWidth;
+  chips.classList.add('pulse');
+}
+
+const ROUTES = [
+  ['분석', 'analysis'], ['추이', 'analysis'], ['그래프', 'analysis'],
+  ['순위', 'ranking'], ['랭킹', 'ranking'], ['등수', 'ranking'],
+  ['기록', 'records'], ['저장', 'records'],
+  ['프로필', 'profile'], ['설정', 'profile'], ['정보', 'profile'],
+  ['계산', 'calculator']
+];
+
+function handleAsk(raw) {
+  const t = raw.trim().replace(/\s+/g, '');
+
+  if (!t) {
+    shake($('askForm'));
+    buzz();
+    toast('과목이나 메뉴를 입력해 볼까요?');
+    return;
+  }
+
+  const subject = CALC_SUBJECTS.find(s => t.includes(s));
+
+  if (subject) {
+    currentSubject = subject;
+    $('askInput').value = '';
+    $('askForm').classList.remove('has-text');
+    openPage('calculator');
+    return;
+  }
+
+  const hit = ROUTES.find(([k]) => t.includes(k));
+
+  if (hit) {
+    $('askInput').value = '';
+    $('askForm').classList.remove('has-text');
+    openPage(hit[1]);
+    return;
+  }
+
+  shake($('askForm'));
+  buzz();
+  toast('국어, 영어, 수학, 과학 중에서 골라 볼까요?');
+  pulseChips();
+}
+
+$('askForm').addEventListener('submit', e => {
+  e.preventDefault();
+  handleAsk($('askInput').value);
+});
+
+$('askInput').addEventListener('input', () => {
+  $('askForm').classList.toggle('has-text', !!$('askInput').value);
+});
+
+$('chips').addEventListener('click', e => {
+  const chip = e.target.closest('[data-ask]');
+  if (chip) handleAsk(chip.dataset.ask);
+});
+
+$('modePill').addEventListener('click', () => openPage('calculator'));
+
+/* ===== 페이지 이동 ===== */
+
+const VIEWS = ['calculator', 'analysis', 'ranking', 'records', 'profile'];
 
 const TITLES = {
   calculator: '내신 계산기',
@@ -342,13 +714,13 @@ const TITLES = {
   profile: '내 프로필'
 };
 
-function openPage(page) {
-  if (page === 'dashboard') {
-    showDashboard();
-    return;
-  }
+const NAV_ORDER = ['dashboard', 'calculator', 'analysis', 'records', 'profile'];
 
+function openPage(page) {
+  if (page === 'dashboard') { showDashboard(); return; }
   if (!VIEWS.includes(page) || !state.profile) return;
+
+  stopTypewriter();
 
   $('dashboardPage').hidden = true;
   $('welcomePage').hidden = true;
@@ -357,9 +729,7 @@ function openPage(page) {
 
   $('pageTitle').textContent = TITLES[page];
 
-  VIEWS.forEach(v => {
-    $(v + 'View').hidden = v !== page;
-  });
+  VIEWS.forEach(v => { $(v + 'View').hidden = v !== page; });
 
   if (page === 'calculator') openCalculator();
   if (page === 'analysis') renderAnalysis();
@@ -372,6 +742,12 @@ function openPage(page) {
 }
 
 function setActiveNav(page) {
+  const idx = NAV_ORDER.indexOf(page);
+  const nav = $('bottomNav');
+
+  nav.classList.toggle('none', idx < 0);
+  nav.style.setProperty('--idx', Math.max(idx, 0));
+
   document.querySelectorAll('.nav-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.page === page);
   });
@@ -384,19 +760,14 @@ document.addEventListener('click', e => {
 
 $('homeBtn').addEventListener('click', showDashboard);
 
-/* 내신 계산기 (한 과목씩) */
-
-const FORM_INPUTS = ['inMid', 'inFinal', 'inPa1', 'inPa1Ratio', 'inPa2', 'inPa2Ratio'];
+/* ===== 내신 계산기 ===== */
 
 function openCalculator() {
   renderPicker();
   $('calcResult').hidden = true;
 
-  if (currentSubject) {
-    showForm(currentSubject);
-  } else {
-    $('calcForm').hidden = true;
-  }
+  if (currentSubject) showForm(currentSubject);
+  else $('calcForm').hidden = true;
 
   renderPending();
 }
@@ -459,19 +830,19 @@ function updateRatioHint() {
   $('inPa2Ratio').placeholder = r1 > 0 && rest >= 0 ? `비율 % (${rest})` : '비율 %';
 }
 
-['inPa1Ratio', 'inPa2Ratio'].forEach(id => {
-  $(id).addEventListener('input', updateRatioHint);
-});
+['inPa1Ratio', 'inPa2Ratio'].forEach(id => $(id).addEventListener('input', updateRatioHint));
 
-function inRange(v) {
-  return v !== null && Number.isFinite(v) && v >= 0 && v <= 100;
+function inRange(v) { return v !== null && Number.isFinite(v) && v >= 0 && v <= 100; }
+
+function failField(id, msg) {
+  toast(msg);
+  shake($(id));
+  buzz();
+  $(id).focus();
 }
 
 function calculate() {
-  if (!currentSubject) {
-    toast('먼저 과목을 선택해 주세요.');
-    return;
-  }
+  if (!currentSubject) { toast('먼저 과목을 선택해 주세요.'); return; }
 
   const mid = readNum('inMid');
   const fin = readNum('inFinal');
@@ -480,46 +851,23 @@ function calculate() {
   const r1 = readNum('inPa1Ratio') ?? 0;
   const r2 = readNum('inPa2Ratio') ?? 0;
 
-  if (!inRange(mid)) {
-    toast('중간고사 점수를 0~100점으로 입력해 주세요.');
-    $('inMid').focus();
-    return;
-  }
-
-  if (!inRange(fin)) {
-    toast('기말고사 점수를 0~100점으로 입력해 주세요.');
-    $('inFinal').focus();
-    return;
-  }
+  if (!inRange(mid)) { failField('inMid', '중간고사 점수를 0~100점으로 입력해 주세요.'); return; }
+  if (!inRange(fin)) { failField('inFinal', '기말고사 점수를 0~100점으로 입력해 주세요.'); return; }
 
   if (!Number.isFinite(r1) || !Number.isFinite(r2) || r1 < 0 || r2 < 0 ||
       Math.abs(r1 + r2 - PA_TOTAL) > 0.001) {
-    toast(`수행평가 반영비율의 합이 ${PA_TOTAL}%가 되어야 해요.`);
-    $('inPa1Ratio').focus();
+    failField('inPa1Ratio', `수행평가 반영비율의 합이 ${PA_TOTAL}%가 되어야 해요.`);
+    shake($('inPa2Ratio'));
     return;
   }
 
-  if (r1 > 0 && !inRange(p1)) {
-    toast('수행평가 1 점수를 0~100점으로 입력해 주세요.');
-    $('inPa1').focus();
-    return;
-  }
-
-  if (r2 > 0 && !inRange(p2)) {
-    toast('수행평가 2 점수를 0~100점으로 입력해 주세요.');
-    $('inPa2').focus();
-    return;
-  }
+  if (r1 > 0 && !inRange(p1)) { failField('inPa1', '수행평가 1 점수를 0~100점으로 입력해 주세요.'); return; }
+  if (r2 > 0 && !inRange(p2)) { failField('inPa2', '수행평가 2 점수를 0~100점으로 입력해 주세요.'); return; }
 
   const pa1Part = r1 > 0 ? p1 * r1 / 100 : 0;
   const pa2Part = r2 > 0 ? p2 * r2 / 100 : 0;
 
-  const score = round1(
-    mid * MID_RATIO / 100 +
-    fin * FINAL_RATIO / 100 +
-    pa1Part + pa2Part
-  );
-
+  const score = round1(mid * MID_RATIO / 100 + fin * FINAL_RATIO / 100 + pa1Part + pa2Part);
   const g = gradeOf(score);
 
   const entry = {
@@ -544,19 +892,23 @@ function calculate() {
 }
 
 function showResult(entry, parts) {
-  $('calcResult').hidden = false;
+  const card = $('calcResult');
+  card.hidden = true;
+  void card.offsetWidth;
+  card.hidden = false;
+
   $('calcSubjectName').textContent = `${entry.name} 최종 점수`;
-  $('calcAvg').textContent = entry.score.toFixed(1);
+  countUp($('calcAvg'), entry.score, 1, 1000);
   $('calcGradeBadge').textContent = entry.grade;
 
   const idx = GRADES.findIndex(g => g.label === entry.grade);
+
   if (idx <= 0) {
     $('calcSummary').textContent = '최고 등급이에요. 정말 잘했어요!';
   } else {
     const next = GRADES[idx - 1];
     const gap = round1(next.min - entry.score);
-    $('calcSummary').textContent =
-      `${next.label} 등급까지 ${gap.toFixed(1)}점 남았어요.`;
+    $('calcSummary').textContent = `${next.label} 등급까지 ${gap.toFixed(1)}점 남았어요.`;
   }
 
   const rows = [
@@ -564,13 +916,8 @@ function showResult(entry, parts) {
     ['기말고사', `${entry.final_exam}점 × ${FINAL_RATIO}%`, entry.final_exam * FINAL_RATIO / 100]
   ];
 
-  if (parts.r1 > 0) {
-    rows.push(['수행평가 1', `${entry.pa1_score}점 × ${parts.r1}%`, parts.pa1Part]);
-  }
-
-  if (parts.r2 > 0) {
-    rows.push(['수행평가 2', `${entry.pa2_score}점 × ${parts.r2}%`, parts.pa2Part]);
-  }
+  if (parts.r1 > 0) rows.push(['수행평가 1', `${entry.pa1_score}점 × ${parts.r1}%`, parts.pa1Part]);
+  if (parts.r2 > 0) rows.push(['수행평가 2', `${entry.pa2_score}점 × ${parts.r2}%`, parts.pa2Part]);
 
   $('resultList').innerHTML = rows.map(([label, formula, value]) => `
     <li>
@@ -579,20 +926,17 @@ function showResult(entry, parts) {
     </li>
   `).join('');
 
-  $('calcResult').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  if (entry.grade === 'A') setTimeout(() => confetti($('calcGradeBadge')), 500);
 }
 
 $('calcBtn').addEventListener('click', calculate);
 
-/* 계산한 과목 목록 */
-
 function renderPending() {
   const card = $('pendingCard');
 
-  if (!pending.length) {
-    card.hidden = true;
-    return;
-  }
+  if (!pending.length) { card.hidden = true; return; }
 
   card.hidden = false;
 
@@ -614,30 +958,22 @@ function renderPending() {
 $('pendingList').addEventListener('click', e => {
   const btn = e.target.closest('[data-remove]');
   if (!btn) return;
-
   pending = pending.filter(s => s.name !== btn.dataset.remove);
   renderPending();
 });
 
-/* 시험 성적 저장 (DB) */
+$('saveResultBtn').addEventListener('click', async () => {
+  if (!pending.length) { toast('먼저 과목을 계산해 주세요.'); return; }
 
-$('saveResultBtn').addEventListener('click', () => {
-  if (!pending.length) {
-    toast('먼저 과목을 계산해 주세요.');
-    return;
-  }
+  const title = await askSheet({
+    title: '기록 이름을 정해 볼까요?',
+    desc: '나중에 찾기 쉬운 이름이면 좋아요.',
+    input: `${state.profile.grade}학년 1학기`,
+    placeholder: '예: 2학년 1학기',
+    confirmText: '저장하기'
+  });
 
-  const title = prompt(
-    '기록 이름을 입력해 주세요.',
-    `${state.profile.grade}학년 1학기`
-  );
-
-  if (title === null) return;
-
-  if (!title.trim() || title.trim().length > 30) {
-    toast('기록 이름은 1~30자로 입력해 주세요.');
-    return;
-  }
+  if (!title) return;
 
   withBusy($('saveResultBtn'), async () => {
     const payload = pending.map(s => ({
@@ -650,11 +986,7 @@ $('saveResultBtn').addEventListener('click', () => {
       pa2_ratio: s.pa2_ratio
     }));
 
-    const { error } = await db.rpc('save_exam', {
-      p_title: title.trim(),
-      p_subjects: payload
-    });
-
+    const { error } = await db.rpc('save_exam', { p_title: title, p_subjects: payload });
     if (error) throw error;
 
     await loadRecords();
@@ -667,26 +999,20 @@ $('saveResultBtn').addEventListener('click', () => {
     renderPicker();
     renderPending();
 
-    toast('시험 성적이 저장되었습니다!');
+    toast('시험 성적을 저장했어요!');
   });
 });
 
-/* 성적 분석 */
+/* ===== 성적 분석 ===== */
 
 function renderAnalysis() {
   const records = state.records;
   const averages = getAllAverages();
 
   $('examCount').textContent = records.length + '회';
-
-  $('analysisAvg').textContent =
-    records.length ? getOverallAverage().toFixed(1) : '--';
-
-  $('bestAvg').textContent =
-    averages.length ? Math.max(...averages).toFixed(1) : '--';
-
-  $('latestAvg').textContent =
-    averages.length ? averages[averages.length - 1].toFixed(1) : '--';
+  $('analysisAvg').textContent = records.length ? getOverallAverage().toFixed(1) : '--';
+  $('bestAvg').textContent = averages.length ? Math.max(...averages).toFixed(1) : '--';
+  $('latestAvg').textContent = averages.length ? averages[averages.length - 1].toFixed(1) : '--';
 
   renderChart();
   renderSubjectAnalysis();
@@ -697,21 +1023,16 @@ function renderChart() {
   const records = state.records;
 
   if (!records.length) {
-    chart.innerHTML =
-      '<p class="empty">시험 기록이 쌓이면 그래프가 표시됩니다.</p>';
+    chart.innerHTML = '<p class="empty">시험 기록이 쌓이면 그래프가 표시돼요.</p>';
     return;
   }
 
-  const recent = records.slice(-6);
-
-  chart.innerHTML = recent.map(record => {
+  chart.innerHTML = records.slice(-6).map((record, i) => {
     const avg = getRecordAverage(record);
-    const height = Math.max(avg, 2);
-
     return `
       <div class="chart-item">
         <span class="chart-value">${avg.toFixed(1)}</span>
-        <div class="chart-bar" style="height:${height}%"></div>
+        <div class="chart-bar" style="height:${Math.max(avg, 2)}%;--i:${i}"></div>
         <span class="chart-label">${escapeHTML(record.title.slice(0, 6))}</span>
       </div>
     `;
@@ -724,40 +1045,32 @@ function renderSubjectAnalysis() {
 
   state.records.forEach(record => {
     record.subjects.forEach(subject => {
-      if (!scores[subject.name]) {
-        scores[subject.name] = [];
-      }
-
-      scores[subject.name].push(subject.score);
+      (scores[subject.name] = scores[subject.name] || []).push(subject.score);
     });
   });
 
   const entries = Object.entries(scores);
 
   if (!entries.length) {
-    box.innerHTML =
-      '<p class="empty">아직 분석할 과목이 없습니다.</p>';
+    box.innerHTML = '<p class="empty">아직 분석할 과목이 없어요.</p>';
     return;
   }
 
-  box.innerHTML = entries.map(([name, values]) => {
+  box.innerHTML = entries.map(([name, values], i) => {
     const avg = average(values);
-
     return `
       <div class="subject-row">
         <div class="subject-info">
           <strong>${escapeHTML(name)}</strong>
           <span>${avg.toFixed(1)}점</span>
         </div>
-        <div class="progress">
-          <div style="width:${avg}%"></div>
-        </div>
+        <div class="progress"><div style="width:${avg}%;--i:${i}"></div></div>
       </div>
     `;
   }).join('');
 }
 
-/* 학급 순위 (DB) */
+/* ===== 학급 순위 ===== */
 
 async function renderRanking() {
   const p = state.profile;
@@ -792,16 +1105,14 @@ async function renderRanking() {
 
   if (!rows.length) {
     list.innerHTML = '';
-    notice.textContent =
-      '아직 순위에 표시할 기록이 없어요. 시험 기록을 저장하면 순위에 나타나요.';
+    notice.textContent = '아직 순위에 표시할 기록이 없어요. 시험 기록을 저장하면 순위에 나타나요.';
     return;
   }
 
-  notice.textContent =
-    '같은 학교·학년·반에서 참여를 켠 친구들끼리만 보여요. 이름은 가려서 표시돼요.';
+  notice.textContent = '같은 학교·학년·반에서 참여를 켠 친구들끼리만 보여요. 이름은 가려서 표시돼요.';
 
-  list.innerHTML = rows.map(r => `
-    <div class="rank-row ${r.is_me ? 'me' : ''}">
+  list.innerHTML = rows.map((r, i) => `
+    <div class="rank-row ${r.is_me ? 'me' : ''}" style="--i:${i}">
       <span class="rank-no">${r.rank_no}</span>
       <span>${escapeHTML(r.display_name)}${r.is_me ? ' (나)' : ''}</span>
       <span class="rank-sub">${r.exam_count}회</span>
@@ -810,13 +1121,12 @@ async function renderRanking() {
   `).join('');
 }
 
-/* 시험별 기록 */
+/* ===== 시험별 기록 ===== */
 
 function detailText(s) {
   if (s.midterm === null) return '';
 
   const parts = [`중간 ${s.midterm}`, `기말 ${s.finalExam}`];
-
   if (s.pa1Ratio > 0) parts.push(`수행1 ${s.pa1Score}(${s.pa1Ratio}%)`);
   if (s.pa2Ratio > 0) parts.push(`수행2 ${s.pa2Score}(${s.pa2Ratio}%)`);
 
@@ -827,13 +1137,12 @@ function renderRecords() {
   const box = $('recordList');
 
   if (!state.records.length) {
-    box.innerHTML =
-      '<p class="empty">저장된 시험 기록이 없습니다.</p>';
+    box.innerHTML = '<p class="empty">저장된 시험 기록이 아직 없어요.</p>';
     return;
   }
 
-  box.innerHTML = [...state.records].reverse().map(record => `
-    <article class="record-item">
+  box.innerHTML = [...state.records].reverse().map((record, i) => `
+    <article class="record-item" style="--i:${i}">
       <div class="record-head">
         <h3>${escapeHTML(record.title)}</h3>
         <strong>${getRecordAverage(record).toFixed(1)}점</strong>
@@ -855,46 +1164,44 @@ function renderRecords() {
       }).join('')}
 
       <div style="text-align:right;margin-top:13px">
-        <button class="delete-btn" data-delete="${escapeHTML(record.id)}">
-          기록 삭제
-        </button>
+        <button class="delete-btn" data-delete="${escapeHTML(record.id)}">기록 삭제</button>
       </div>
     </article>
   `).join('');
 }
 
-$('recordList').addEventListener('click', e => {
+$('recordList').addEventListener('click', async e => {
   const btn = e.target.closest('[data-delete]');
   if (!btn) return;
 
-  const id = btn.dataset.delete;
+  const ok = await askSheet({
+    title: '이 기록을 삭제할까요?',
+    desc: '삭제하면 되돌릴 수 없어요.',
+    confirmText: '삭제하기',
+    danger: true
+  });
 
-  if (!confirm('이 시험 기록을 삭제할까요?')) return;
+  if (!ok) return;
 
   withBusy(btn, async () => {
-    const { error } = await db
-      .from('exam_records')
-      .delete()
-      .eq('id', id);
-
+    const { error } = await db.from('exam_records').delete().eq('id', btn.dataset.delete);
     if (error) throw error;
 
     await loadRecords();
     renderRecords();
     updateDashboard();
-    toast('기록이 삭제되었습니다.');
+    toast('기록을 삭제했어요.');
   });
 });
 
-/* 프로필 */
+/* ===== 프로필 ===== */
 
 function renderProfile() {
   const p = state.profile;
 
   $('avatar').textContent = p.name.charAt(0);
   $('profileDisplayName').textContent = p.name;
-  $('profileDisplayClass').textContent =
-    `${p.schoolName} · ${p.grade}학년 ${p.classNumber}반`;
+  $('profileDisplayClass').textContent = `${p.schoolName} · ${p.grade}학년 ${p.classNumber}반`;
 
   $('editSchool').value = p.schoolName;
   $('editGrade').value = p.grade;
@@ -904,16 +1211,18 @@ function renderProfile() {
 }
 
 $('updateProfileBtn').addEventListener('click', () => {
-  const p = readProfileForm({
-    school: 'editSchool',
-    grade: 'editGrade',
-    cls: 'editClass',
-    name: 'editName',
-    share: 'editShare'
-  });
+  const p = {
+    schoolName: $('editSchool').value.trim(),
+    grade: $('editGrade').value,
+    classNumber: Number($('editClass').value),
+    name: $('editName').value.trim(),
+    shareRanking: $('editShare').checked
+  };
 
-  if (!isValidProfile(p)) {
+  if (!p.schoolName || !p.name || !Number.isInteger(p.classNumber) ||
+      p.classNumber < 1 || p.classNumber > 30) {
     toast('학교, 이름, 올바른 반을 입력해 주세요.');
+    buzz();
     return;
   }
 
@@ -921,30 +1230,25 @@ $('updateProfileBtn').addEventListener('click', () => {
     await saveProfile(p);
     updateDashboard();
     renderProfile();
-    toast('프로필이 수정되었습니다.');
+    toast('프로필을 저장했어요.');
   });
 });
 
-/* 전체 데이터 초기화 (DB) */
-
-$('resetBtn').addEventListener('click', () => {
-  const ok = confirm(
-    '프로필과 모든 시험 기록이 삭제됩니다. 계속할까요?'
-  );
+$('resetBtn').addEventListener('click', async () => {
+  const ok = await askSheet({
+    title: '모든 데이터를 지울까요?',
+    desc: '프로필과 시험 기록이 모두 삭제되고, 처음부터 다시 시작해요.',
+    confirmText: '초기화하기',
+    danger: true
+  });
 
   if (!ok) return;
 
   withBusy($('resetBtn'), async () => {
-    const r1 = await db
-      .from('exam_records')
-      .delete()
-      .eq('user_id', state.user.id);
+    const r1 = await db.from('exam_records').delete().eq('user_id', state.user.id);
     if (r1.error) throw r1.error;
 
-    const r2 = await db
-      .from('profiles')
-      .delete()
-      .eq('id', state.user.id);
+    const r2 = await db.from('profiles').delete().eq('id', state.user.id);
     if (r2.error) throw r2.error;
 
     state.profile = null;
@@ -952,50 +1256,32 @@ $('resetBtn').addEventListener('click', () => {
     pending = [];
     currentSubject = null;
 
-    ['schoolName', 'classNumber', 'studentName'].forEach(id => {
-      $(id).value = '';
-    });
-    $('shareRanking').checked = false;
-
     showWelcome();
-    toast('데이터가 초기화되었습니다.');
+    toast('데이터를 초기화했어요.');
   });
 });
 
-/* 앱 설치 (PWA) */
+/* ===== 앱 설치 (PWA) ===== */
 
 let installPrompt = null;
-
 const INSTALL_KEY = 'grade-install-dismissed';
 
 function isStandalone() {
-  return window.matchMedia('(display-mode: standalone)').matches ||
-    navigator.standalone === true;
+  return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 }
 
-function isIOS() {
-  return /iphone|ipad|ipod/i.test(navigator.userAgent);
-}
+function isIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent); }
 
 function isDismissed() {
-  try {
-    return localStorage.getItem(INSTALL_KEY) === '1';
-  } catch (e) {
-    return false;
-  }
+  try { return localStorage.getItem(INSTALL_KEY) === '1'; } catch (e) { return false; }
 }
 
 function updateInstallBox() {
-  const box = $('installBox');
   const iosGuide = isIOS() && !isStandalone();
+  const show = !isStandalone() && !isDismissed() && (installPrompt || iosGuide);
 
-  const show = !isStandalone() && !isDismissed() &&
-    (installPrompt || iosGuide);
-
-  box.hidden = !show;
-
+  $('installBox').hidden = !show;
   $('installBtn').hidden = !installPrompt;
-
   $('installText').textContent = installPrompt
     ? '홈 화면에 추가하면 앱처럼 바로 열 수 있어요.'
     : 'Safari 공유 버튼 → "홈 화면에 추가"를 눌러 주세요.';
@@ -1015,18 +1301,14 @@ window.addEventListener('appinstalled', () => {
 
 $('installBtn').addEventListener('click', async () => {
   if (!installPrompt) return;
-
   installPrompt.prompt();
   await installPrompt.userChoice;
-
   installPrompt = null;
   updateInstallBox();
 });
 
 $('installClose').addEventListener('click', () => {
-  try {
-    localStorage.setItem(INSTALL_KEY, '1');
-  } catch (e) {}
+  try { localStorage.setItem(INSTALL_KEY, '1'); } catch (e) {}
   updateInstallBox();
 });
 
@@ -1036,6 +1318,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-/* 실행 */
+/* ===== 실행 ===== */
 
 boot();
