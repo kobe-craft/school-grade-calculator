@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -13,8 +12,24 @@
 <body>
   <main class="app">
 
+    <!-- 로딩 -->
+    <div id="loading" class="loading">
+      <div class="spinner"></div>
+      <p>불러오는 중이에요</p>
+    </div>
+
+    <!-- 연결 오류 -->
+    <section id="errorPage" class="page error-page" hidden>
+      <div class="brand">GRADE<span>.</span></div>
+      <div class="error-box">
+        <h1>서버에 연결하지<br>못했어요</h1>
+        <p>인터넷 연결을 확인하고 다시 시도해 주세요.</p>
+        <button class="primary-btn" id="retryBtn">다시 시도</button>
+      </div>
+    </section>
+
     <!-- 최초 가입 -->
-    <section id="welcomePage" class="welcome page">
+    <section id="welcomePage" class="welcome page" hidden>
       <div class="brand">GRADE<span>.</span></div>
       <div class="welcome-content">
         <span class="eyebrow">YOUR ACADEMIC SPACE</span>
@@ -22,6 +37,9 @@
         <p>간단한 정보를 입력하고<br>나만의 성적 관리 공간을 만들어 보세요.</p>
 
         <div class="form-card">
+          <label for="schoolName">학교</label>
+          <input id="schoolName" maxlength="30" placeholder="예: 한빛중학교">
+
           <label for="grade">학년</label>
           <select id="grade">
             <option value="1">중학교 1학년</option>
@@ -34,10 +52,15 @@
 
           <label for="studentName">이름</label>
           <input id="studentName" maxlength="12" placeholder="이름을 입력해 주세요">
+
+          <label class="check-row" for="shareRanking">
+            <input id="shareRanking" type="checkbox">
+            <span>학급 순위에 참여할래요.<br>같은 학교·학년·반 친구에게는 이름이 가려져서(김*수) 보여요.</span>
+          </label>
         </div>
 
         <button class="primary-btn" id="startBtn">내신 관리 시작하기</button>
-        <p class="privacy">입력한 정보는 이 기기의 브라우저에 저장됩니다.</p>
+        <p class="privacy">입력한 정보는 내 계정에만 저장되고, 순위 참여는 언제든 끌 수 있어요.</p>
       </div>
     </section>
 
@@ -200,14 +223,15 @@
         <div class="ranking-card">
           <div class="rank-icon">♛</div>
           <h2>우리 반 성적 랭킹</h2>
-          <p>학급 순위 서비스를 준비하고 있어요.</p>
           <div class="ranking-info">
+            <span>내 학교</span><strong id="rankSchool">-</strong>
             <span>내 학년</span><strong id="rankGrade">-</strong>
             <span>내 반</span><strong id="rankClass">-</strong>
             <span>참여 인원</span><strong id="rankPeople">0명</strong>
           </div>
-          <div class="notice">
-            실제 학급 순위를 제공하려면 학생들의 동의와 안전한 서버 데이터베이스 연결이 필요합니다.
+          <div id="rankList" class="rank-list"></div>
+          <div class="notice" id="rankNotice">
+            순위는 같은 학교·학년·반 친구 중 참여를 켠 사람끼리만 보여요. 이름은 가려서 표시돼요.
           </div>
         </div>
       </div>
@@ -237,16 +261,27 @@
         </div>
 
         <div class="form-card">
+          <label for="editSchool">학교</label>
+          <input id="editSchool" maxlength="30">
+
           <label for="editGrade">학년</label>
           <select id="editGrade">
             <option value="1">중학교 1학년</option>
             <option value="2">중학교 2학년</option>
             <option value="3">중학교 3학년</option>
           </select>
+
           <label for="editClass">반</label>
           <input id="editClass" type="number" min="1" max="30">
+
           <label for="editName">이름</label>
           <input id="editName" maxlength="12">
+
+          <label class="check-row" for="editShare">
+            <input id="editShare" type="checkbox">
+            <span>학급 순위에 참여할래요.<br>이름은 가려져서(김*수) 보여요.</span>
+          </label>
+
           <button class="primary-btn" id="updateProfileBtn">프로필 저장</button>
         </div>
 
@@ -277,6 +312,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
