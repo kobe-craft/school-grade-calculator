@@ -1,3 +1,7 @@
+const SUPABASE_URL = 'https://zzjmjmkzhkhfipcvuqdu.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Dd6hfZyRwJTWOH9_NDu7lw_Rso59uPN';
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const SUBJECTS = [
   '국어', '영어', '수학', '과학', '역사',
@@ -12,35 +16,13 @@ const GRADES = [
   { min: 0, label: 'E', point: 1 }
 ];
 
-const KEY = 'grade-platform-v1';
-
 const $ = id => document.getElementById(id);
 
-let state = loadData();
+let state = { user: null, profile: null, records: [] };
 let selected = [];
 let lastCalculated = null;
 
-function loadData() {
-  try {
-    const data = JSON.parse(localStorage.getItem(KEY));
-    if (data && data.profile && Array.isArray(data.records)) {
-      return data;
-    }
-  } catch (e) {}
-
-  return {
-    profile: null,
-    records: []
-  };
-}
-
-function saveData() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch (e) {
-    toast('저장 공간이 부족합니다.');
-  }
-}
+/* 공통 유틸 */
 
 function gradeOf(score) {
   return GRADES.find(g => score >= g.min);
@@ -73,15 +55,132 @@ function toast(message) {
   }, 2300);
 }
 
-/* 시작 및 프로필 */
+function formatDate(value) {
+  return value ? String(value).replace(/-/g, '. ') : '';
+}
 
-function initialize() {
-  if (state.profile) {
-    showDashboard();
-  } else {
-    showWelcome();
+async function withBusy(btn, task) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    await task();
+  } catch (e) {
+    console.error(e);
+    toast('문제가 생겼어요. 잠시 후 다시 시도해 주세요.');
+  } finally {
+    btn.disabled = false;
   }
 }
+
+/* 서버 데이터 */
+
+function mapProfile(row) {
+  return {
+    schoolName: row.school_name,
+    grade: String(row.grade),
+    classNumber: row.class_number,
+    name: row.name,
+    shareRanking: row.share_ranking
+  };
+}
+
+function mapRecord(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    date: formatDate(row.exam_date),
+    subjects: (row.exam_scores || [])
+      .map(s => ({
+        name: s.subject,
+        score: Number(s.score),
+        grade: s.grade,
+        point: s.point
+      }))
+      .sort((a, b) => SUBJECTS.indexOf(a.name) - SUBJECTS.indexOf(b.name))
+  };
+}
+
+async function loadProfile() {
+  const { data, error } = await db
+    .from('profiles')
+    .select('*')
+    .eq('id', state.user.id)
+    .maybeSingle();
+
+  if (error) throw error;
+  state.profile = data ? mapProfile(data) : null;
+}
+
+async function loadRecords() {
+  const { data, error } = await db
+    .from('exam_records')
+    .select('id, title, exam_date, created_at, exam_scores(subject, score, grade, point)')
+    .order('created_at', { ascending: true });
+
+  if (error) throw error;
+  state.records = (data || []).map(mapRecord);
+}
+
+async function saveProfile({ schoolName, grade, classNumber, name, shareRanking }) {
+  const { data, error } = await db
+    .from('profiles')
+    .upsert({
+      id: state.user.id,
+      school_name: schoolName,
+      grade: Number(grade),
+      class_number: classNumber,
+      name,
+      share_ranking: shareRanking
+    }, { onConflict: 'id' })
+    .select()
+    .single();
+
+  if (error) throw error;
+  state.profile = mapProfile(data);
+}
+
+/* 시작 */
+
+function showLoading(on) {
+  $('loading').hidden = !on;
+}
+
+async function boot() {
+  showLoading(true);
+  $('errorPage').hidden = true;
+
+  try {
+    let { data: { session } } = await db.auth.getSession();
+
+    if (!session) {
+      const { data, error } = await db.auth.signInAnonymously();
+      if (error) throw error;
+      session = data.session;
+    }
+
+    state.user = session.user;
+
+    await Promise.all([loadProfile(), loadRecords()]);
+
+    showLoading(false);
+
+    if (state.profile) {
+      showDashboard();
+    } else {
+      showWelcome();
+    }
+  } catch (e) {
+    console.error(e);
+    showLoading(false);
+    $('welcomePage').hidden = true;
+    $('dashboardPage').hidden = true;
+    $('subPage').hidden = true;
+    $('bottomNav').hidden = true;
+    $('errorPage').hidden = false;
+  }
+}
+
+$('retryBtn').addEventListener('click', boot);
 
 function showWelcome() {
   $('welcomePage').hidden = false;
@@ -100,26 +199,41 @@ function showDashboard() {
   setActiveNav('dashboard');
 }
 
-$('startBtn').addEventListener('click', () => {
-  const grade = $('grade').value;
-  const classNumber = Number($('classNumber').value);
-  const name = $('studentName').value.trim();
+function readProfileForm(ids) {
+  return {
+    schoolName: $(ids.school).value.trim(),
+    grade: $(ids.grade).value,
+    classNumber: Number($(ids.cls).value),
+    name: $(ids.name).value.trim(),
+    shareRanking: $(ids.share).checked
+  };
+}
 
-  if (!name || !Number.isInteger(classNumber) ||
-      classNumber < 1 || classNumber > 30) {
-    toast('이름과 올바른 반을 입력해 주세요.');
+function isValidProfile(p) {
+  return p.schoolName && p.name &&
+    Number.isInteger(p.classNumber) &&
+    p.classNumber >= 1 && p.classNumber <= 30;
+}
+
+$('startBtn').addEventListener('click', () => {
+  const p = readProfileForm({
+    school: 'schoolName',
+    grade: 'grade',
+    cls: 'classNumber',
+    name: 'studentName',
+    share: 'shareRanking'
+  });
+
+  if (!isValidProfile(p)) {
+    toast('학교, 이름, 올바른 반을 입력해 주세요.');
     return;
   }
 
-  state.profile = {
-    grade,
-    classNumber,
-    name
-  };
-
-  saveData();
-  showDashboard();
-  toast('내신 관리 공간이 만들어졌어요!');
+  withBusy($('startBtn'), async () => {
+    await saveProfile(p);
+    showDashboard();
+    toast('내신 관리 공간이 만들어졌어요!');
+  });
 });
 
 /* 대시보드 */
@@ -145,7 +259,7 @@ function updateDashboard() {
 
   $('helloName').textContent = `안녕하세요, ${p.name}님.`;
   $('schoolInfo').textContent =
-    `MIDDLE SCHOOL ${p.grade} · ${p.classNumber} CLASS`;
+    `${p.schoolName} · ${p.grade}학년 ${p.classNumber}반`;
 
   $('dashboardAvg').textContent =
     records.length ? avg.toFixed(1) : '--';
@@ -156,7 +270,7 @@ function updateDashboard() {
       : '아직 등록된 시험이 없어요.';
 
   $('dashboardGrade').textContent =
-    records.length ? gradeOf(avg).label + 등급 : '-';
+    records.length ? gradeOf(avg).label + ' 등급' : '-';
 
   renderRecent();
 }
@@ -208,7 +322,7 @@ function openPage(page) {
     return;
   }
 
-  if (!VIEWS.includes(page)) return;
+  if (!VIEWS.includes(page) || !state.profile) return;
 
   $('dashboardPage').hidden = true;
   $('welcomePage').hidden = true;
@@ -383,7 +497,7 @@ function calculate() {
 
 $('calcBtn').addEventListener('click', calculate);
 
-/* 시험 성적 저장 */
+/* 시험 성적 저장 (DB) */
 
 $('saveResultBtn').addEventListener('click', () => {
   if (!lastCalculated) {
@@ -398,23 +512,28 @@ $('saveResultBtn').addEventListener('click', () => {
 
   if (title === null) return;
 
-  if (!title.trim()) {
-    toast('시험 이름을 입력해 주세요.');
+  if (!title.trim() || title.trim().length > 30) {
+    toast('시험 이름은 1~30자로 입력해 주세요.');
     return;
   }
 
-  const record = {
-    id: Date.now(),
-    title: title.trim(),
-    date: new Date().toLocaleDateString('ko-KR'),
-    subjects: lastCalculated.subjects.map(s => ({ ...s }))
-  };
+  withBusy($('saveResultBtn'), async () => {
+    const payload = lastCalculated.subjects.map(s => ({
+      name: s.name,
+      score: s.score
+    }));
 
-  state.records.push(record);
-  saveData();
+    const { error } = await db.rpc('save_exam', {
+      p_title: title.trim(),
+      p_subjects: payload
+    });
 
-  updateDashboard();
-  toast('시험 성적이 저장되었습니다!');
+    if (error) throw error;
+
+    await loadRecords();
+    updateDashboard();
+    toast('시험 성적이 저장되었습니다!');
+  });
 });
 
 /* 성적 분석 */
@@ -503,14 +622,57 @@ function renderSubjectAnalysis() {
   }).join('');
 }
 
-/* 학급 순위 */
+/* 학급 순위 (DB) */
 
-function renderRanking() {
+async function renderRanking() {
   const p = state.profile;
+  const list = $('rankList');
+  const notice = $('rankNotice');
 
+  $('rankSchool').textContent = p.schoolName;
   $('rankGrade').textContent = `중학교 ${p.grade}학년`;
   $('rankClass').textContent = `${p.classNumber}반`;
-  $('rankPeople').textContent = '서버 연결 전';
+  $('rankPeople').textContent = '-';
+  list.innerHTML = '';
+
+  if (!p.shareRanking) {
+    notice.textContent =
+      '프로필에서 학급 순위 참여를 켜면 우리 반 순위를 볼 수 있어요. 이름은 가려서 표시돼요.';
+    return;
+  }
+
+  list.innerHTML = '<p class="empty">불러오는 중이에요</p>';
+
+  const { data, error } = await db.rpc('get_class_ranking');
+
+  if (error) {
+    console.error(error);
+    list.innerHTML = '';
+    notice.textContent = '순위를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+    return;
+  }
+
+  const rows = data || [];
+  $('rankPeople').textContent = rows.length + '명';
+
+  if (!rows.length) {
+    list.innerHTML = '';
+    notice.textContent =
+      '아직 순위에 표시할 기록이 없어요. 시험 기록을 저장하면 순위에 나타나요.';
+    return;
+  }
+
+  notice.textContent =
+    '같은 학교·학년·반에서 참여를 켠 친구들끼리만 보여요. 이름은 가려서 표시돼요.';
+
+  list.innerHTML = rows.map(r => `
+    <div class="rank-row ${r.is_me ? 'me' : ''}">
+      <span class="rank-no">${r.rank_no}</span>
+      <span>${escapeHTML(r.display_name)}${r.is_me ? ' (나)' : ''}</span>
+      <span class="rank-sub">${r.exam_count}회</span>
+      <strong>${Number(r.avg_score).toFixed(1)}점</strong>
+    </div>
+  `).join('');
 }
 
 /* 시험별 기록 */
@@ -543,7 +705,7 @@ function renderRecords() {
       `).join('')}
 
       <div style="text-align:right;margin-top:13px">
-        <button class="delete-btn" data-delete="${record.id}">
+        <button class="delete-btn" data-delete="${escapeHTML(record.id)}">
           기록 삭제
         </button>
       </div>
@@ -555,16 +717,23 @@ $('recordList').addEventListener('click', e => {
   const btn = e.target.closest('[data-delete]');
   if (!btn) return;
 
-  const id = Number(btn.dataset.delete);
+  const id = btn.dataset.delete;
 
   if (!confirm('이 시험 기록을 삭제할까요?')) return;
 
-  state.records = state.records.filter(r => r.id !== id);
-  saveData();
+  withBusy(btn, async () => {
+    const { error } = await db
+      .from('exam_records')
+      .delete()
+      .eq('id', id);
 
-  renderRecords();
-  updateDashboard();
-  toast('기록이 삭제되었습니다.');
+    if (error) throw error;
+
+    await loadRecords();
+    renderRecords();
+    updateDashboard();
+    toast('기록이 삭제되었습니다.');
+  });
 });
 
 /* 프로필 */
@@ -575,38 +744,38 @@ function renderProfile() {
   $('avatar').textContent = p.name.charAt(0);
   $('profileDisplayName').textContent = p.name;
   $('profileDisplayClass').textContent =
-    `중학교 ${p.grade}학년 · ${p.classNumber}반`;
+    `${p.schoolName} · ${p.grade}학년 ${p.classNumber}반`;
 
+  $('editSchool').value = p.schoolName;
   $('editGrade').value = p.grade;
   $('editClass').value = p.classNumber;
   $('editName').value = p.name;
+  $('editShare').checked = p.shareRanking;
 }
 
 $('updateProfileBtn').addEventListener('click', () => {
-  const grade = $('editGrade').value;
-  const classNumber = Number($('editClass').value);
-  const name = $('editName').value.trim();
+  const p = readProfileForm({
+    school: 'editSchool',
+    grade: 'editGrade',
+    cls: 'editClass',
+    name: 'editName',
+    share: 'editShare'
+  });
 
-  if (!name || !Number.isInteger(classNumber) ||
-      classNumber < 1 || classNumber > 30) {
-    toast('이름과 올바른 반을 입력해 주세요.');
+  if (!isValidProfile(p)) {
+    toast('학교, 이름, 올바른 반을 입력해 주세요.');
     return;
   }
 
-  state.profile = {
-    grade,
-    classNumber,
-    name
-  };
-
-  saveData();
-  updateDashboard();
-  renderProfile();
-
-  toast('프로필이 수정되었습니다.');
+  withBusy($('updateProfileBtn'), async () => {
+    await saveProfile(p);
+    updateDashboard();
+    renderProfile();
+    toast('프로필이 수정되었습니다.');
+  });
 });
 
-/* 전체 데이터 초기화 */
+/* 전체 데이터 초기화 (DB) */
 
 $('resetBtn').addEventListener('click', () => {
   const ok = confirm(
@@ -615,20 +784,34 @@ $('resetBtn').addEventListener('click', () => {
 
   if (!ok) return;
 
-  localStorage.removeItem(KEY);
+  withBusy($('resetBtn'), async () => {
+    const r1 = await db
+      .from('exam_records')
+      .delete()
+      .eq('user_id', state.user.id);
+    if (r1.error) throw r1.error;
 
-  state = {
-    profile: null,
-    records: []
-  };
+    const r2 = await db
+      .from('profiles')
+      .delete()
+      .eq('id', state.user.id);
+    if (r2.error) throw r2.error;
 
-  selected = [];
-  lastCalculated = null;
+    state.profile = null;
+    state.records = [];
+    selected = [];
+    lastCalculated = null;
 
-  showWelcome();
-  toast('데이터가 초기화되었습니다.');
+    ['schoolName', 'classNumber', 'studentName'].forEach(id => {
+      $(id).value = '';
+    });
+    $('shareRanking').checked = false;
+
+    showWelcome();
+    toast('데이터가 초기화되었습니다.');
+  });
 });
 
 /* 실행 */
 
-initialize();
+boot();
